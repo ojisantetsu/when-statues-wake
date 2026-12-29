@@ -322,7 +322,7 @@ api.smokeOff=()=>{smoke.visible=false;smokeEye.forEach(o=>o.visible=false)};
 /* 鐘面指針：每一輪前進，12 點結束 */
 let hour=0,hourTo=0;api.clock=h=>hourTo=h;
 /* 戰鬥與掌機畫面全程暫停 3D，不搶效能 */
-let paused=false;api.pause=v=>paused=v;
+let paused=false,held=false;api.pause=v=>paused=v;api.hold=v=>held=v;/* hold：連動畫一起停住 */
 api.focus=i=>{if(calm&&i!==follow)snap=true;follow=i;off=offP=0};api.overview=v=>{if(calm&&v!==over)snap=true;over=v;off=offP=0};api.isOver=()=>over;
 api.wide=v=>wide=v;api.dusk=t=>duskTo=t;api.saver=v=>{saver=v;q=1;size()};
 api.ring=async()=>{await tween(2400,t=>{bell.rotation.z=Math.sin(t*(calm?8:26))*(calm?.18:.55)*(1-t)});bell.rotation.z=0};
@@ -343,7 +343,7 @@ const draw=()=>{const y=K.yaw+off,p=cl(K.pitch+offP,-.3,1.25),kn=v3(K.nx,K.ny,K.
  R.setRenderTarget(rs);R.render(sky,oc);R.setRenderTarget(r1);R.clear();R.render(blit,oc);R.render(scene,cam);
  const vis=soft.map(c=>c.visible);soft.forEach(c=>c.visible=false);const sk=smoke.visible;smoke.visible=false;const cf=conf[0].visible;if(cf)conf.forEach(o=>o.visible=false);scene.overrideMaterial=nm;R.setRenderTarget(r2);R.clear();R.render(scene,cam);scene.overrideMaterial=null;smoke.visible=sk;if(cf)conf.forEach(o=>o.visible=true);soft.forEach((c,i)=>c.visible=vis[i]);
  R.setRenderTarget(null);R.render(comp,oc)};
-let dead=false;let prev=0;const loop=t=>{if(dead)return;requestAnimationFrame(loop);if(paused){runTweens(Math.min(.1,(t-last)/1000));last=t;prev=0;return}const dt=(t-last)/1000,moving=tw.size||ptr.size||confT>=0||Math.abs(G.x-K.x)+Math.abs(G.y-K.y)+Math.abs(G.z-K.z)+Math.abs(G.d-K.d)>.05;
+let dead=false;let prev=0;const loop=t=>{if(dead)return;requestAnimationFrame(loop);if(held){last=t;prev=0;return}if(paused){runTweens(Math.min(.1,(t-last)/1000));last=t;prev=0;return}const dt=(t-last)/1000,moving=tw.size||ptr.size||confT>=0||Math.abs(G.x-K.x)+Math.abs(G.y-K.y)+Math.abs(G.z-K.z)+Math.abs(G.d-K.d)>.05;
  if(!moving&&dt<.03)return;                    // 沒有動作時降到約 30 fps，省電也不發燙
  last=t;if(W&&H){step(Math.min(.1,dt));draw();if(moving&&prev)watch(dt)}prev=moving};
 const ro=new ResizeObserver(size);ro.observe(cv.parentElement);size();light(1);R.shadowMap.needsUpdate=true;requestAnimationFrame(loop);

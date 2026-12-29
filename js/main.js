@@ -3,7 +3,7 @@
 const $ = id => document.getElementById(id), R = Rules;
 const BASE = ['尖帽學徒', '護目鏡技師', '蘑菇信差', '狐帽旅人'], NAMES = [...BASE], KEY = 'clocktower-v6';
 const store = { get() { try { return JSON.parse(localStorage.getItem(KEY)) } catch { return null } }, set(v) { try { v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY) } catch {} } };
-let sv = false, S = {}, seats = ['human', 'ai', 'ai', 'none'], ps = [], turn = 0, round = 0, total = 12, easy = true, mapId = 'sky', built = '', ms = [], run = 0, sound = true, ac;
+let sv = false, S = {}, seats = ['human', 'ai', 'ai', 'none'], ps = [], turn = 0, round = 0, total = 12, easy = true, mapId = 'sky', built = '', ms = [], run = 0, stage = 'order', sound = true, ac;
 
 /* ---------- 音效：程式合成，不需音檔 ---------- */
 const note = (f, t = .12, v = .08, type = 'triangle', at = 0) => {
@@ -308,7 +308,7 @@ async function build() {
 /* 走完最後一輪後的存檔：挑卡前關掉網頁，按「繼續」會回到結局 */
 const saveEnd = () => store.set({ mapId, ps, ms, turn: 0, round: total, total, easy });
 async function game(resume) {
-  const id = ++run; document.body.classList.remove('menu'); closeAll();
+  const id = ++run; stage = 'order'; document.body.classList.remove('menu'); closeAll();
   const s = resume && store.get(); if (s) mapId = R.MAPS[s.mapId] ? s.mapId : 'sky';
   try { await build() } catch (e) { console.error(e); $('loading').hidden = true; $('fail').hidden = false; return }
   if (id !== run) return; $('menu').hidden = true; S.pause(false); Music.play(mapId);
@@ -321,12 +321,12 @@ async function game(resume) {
       sky();
       for (; turn < ps.length; turn++) {
         if (turn === 0 && round && !(s && round === s.round)) { const l = R.lastPlace(ps); if (l >= 0) R.addEnergy(ps[l], 1) }
-        store.set({ mapId, ps, ms, turn, round, total, easy }); await play(id);
+        store.set({ mapId, ps, ms, turn, round, total, easy }); stage = 'play'; await play(id);
       }
     }
-    saveEnd(); sky(); const w = R.ranking(ps), a0 = ps[w[0]]; turn = w[0]; S.focus(a0.k); S.overview(true); view(); chips(); S.hideDice(); Music.play('end'); sfx.bell(); await S.ring(); if (id !== run) return; S.overview(false); view(); sfx.up();
+    saveEnd(); stage = 'play'; sky(); const w = R.ranking(ps), a0 = ps[w[0]]; turn = w[0]; S.focus(a0.k); S.overview(true); view(); chips(); S.hideDice(); Music.play('end'); sfx.bell(); await S.ring(); if (id !== run) return; S.overview(false); view(); sfx.up();
     const won = `十二點鐘響！${NAMES[a0.k]}以 ${a0.stars} 星獲勝`; $('album').hidden = true;
-    { const ok = async x => { const v = await x; if (id !== run) throw new Stop(); return v }; await finale(w, ok, id); for (const p of ps) await reveal(p, ok, id, { end: true, won: p === a0 }); store.set(null); say(won) }
+    { const ok = async x => { const v = await x; if (id !== run) throw new Stop(); return v }; await finale(w, ok, id); for (const p of ps) await reveal(p, ok, id, { end: true, won: p === a0 }); store.set(null); stage = 'done'; say(won) }
     for (;;) { const a = await ask([{ t: '再玩一局', main: 1 }, { t: '圖鑑與密碼' }, { t: '回選單' }], id); if (a === 1) { openDex((ps.find(p => p.type === 'human') || {}).name); continue } return a ? menu() : game() }
   } catch (e) { if (!(e instanceof Stop)) throw e }
 }
@@ -336,7 +336,29 @@ function menu() {
   $('bResume').hidden = !store.get(); drawSeats();
 }
 const view = () => { const v = S.isOver(); $('bView').textContent = v ? '跟著棋子' : '看全圖'; $('bView').setAttribute('aria-pressed', v) };
-$('bStart').onclick = () => game(); $('bResume').onclick = () => game(true); $('bMenu').onclick = menu;
+/* ---------- 對話框：選單＝暫停；離開會保留進度，放棄或蓋掉上一局都要再確認 ---------- */
+let stopEsc = null;
+const dialog = (head, text, list, esc) => {
+  $('sHead').textContent = head; $('sText').textContent = text; stopEsc = esc;
+  $('sActs').replaceChildren(...list.map(([t, f, c = '', s]) => { const b = document.createElement('button'); b.type = 'button'; b.className = c; b.textContent = t; if (s) b.append(Object.assign(document.createElement('small'), { textContent: s })); b.onclick = f; return b }));
+  document.querySelector('main').inert = $('dock').inert = true; $('stop').hidden = false; $('sActs').firstChild.focus();
+};
+const shut = () => { stopEsc = null; $('stop').hidden = true; document.querySelector('main').inert = $('dock').inert = false };
+const where = s => s.round >= s.total ? '已經走到結局' : `第 ${s.round + 1} 輪，共 ${s.total} 輪`;
+function pauseGame() {
+  if (!$('loading').hidden) return; if (stage === 'done') return menu(); // 結局看完了，沒有進度要保留
+  const lv = Music.state.level, go = () => { shut(); S.hold(false); Music.duck(lv); $('bMenu').focus() }, out = f => { shut(); S.hold(false); f && f(); menu() }, s = stage === 'play' && store.get();
+  S.hold(true); Music.duck(lv * .35, .3);
+  const main = () => dialog('遊戲暫停', s ? where(s) : '還在決定順序，現在離開不會保留這一局。', s ? [['繼續玩', go, 'main'], ['先離開，保留進度', () => out(), '', s.round >= s.total ? '下次從結局繼續' : `下次從${NAMES[s.ps[s.turn].k]}這一回合的開頭繼續`], ['放棄這一局', sure]] : [['繼續玩', go, 'main'], ['離開', () => out()]], go);
+  const sure = () => dialog('確定放棄這一局？', '星星和目前的進度會消失，不能復原。已經收進圖鑑的卡片會留著。', [['返回', main, 'main'], ['確定放棄', () => out(() => store.set(null))]], main);
+  main();
+}
+$('bStart').onclick = () => {
+  const s = store.get(); if (!s) return game(); const no = () => { shut(); $('bStart').focus() };
+  dialog('上一局還沒玩完', `${(R.MAPS[s.mapId] || R.MAPS.sky).name}，${where(s)}。開新的一局，上一局的進度就會消失。`, [['繼續上一局', () => { shut(); game(true) }, 'main'], ['放棄上一局，開新局', () => { shut(); game() }], ['取消', no]], no);
+};
+addEventListener('keydown', e => { if (e.key === 'Escape' && stopEsc) { e.preventDefault(); stopEsc() } });
+$('bResume').onclick = () => game(true); $('bMenu').onclick = pauseGame;
 $('bView').onclick = () => { S.overview(!S.isOver()); view() };
 /* 聲音三段：全開、只有音效、靜音（記在這台裝置） */
 const SND = { all: '聲音全開', fx: '只有音效', off: '靜音' };
