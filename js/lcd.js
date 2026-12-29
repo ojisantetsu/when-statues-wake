@@ -123,13 +123,19 @@ const bar = v => { for (let i = 0; i < 12; i++) seg(i < Math.round(v * 12), () =
 
 /* ---------- 外殼與按鍵 ---------- */
 const msg = t => $('lcdMsg').textContent = t;
-const label = (a, b, tog) => { [['lcdL', a], ['lcdR', b]].forEach(([id, t], i) => { $(id).textContent = t; $(id).hidden = !t; tog === undefined ? $(id).removeAttribute('aria-pressed') : $(id).setAttribute('aria-pressed', tog === i) }) };
+/* 按鈕文字寫成「名稱|鍵盤按鍵」，按鍵只在有滑鼠鍵盤的裝置顯示（見 css 的 kbd） */
+const label = (a, b) => [['lcdL', a], ['lcdR', b]].forEach(([id, t]) => { const [n, k] = t.split('|'), e = $(id); e.hidden = !t; e.disabled = false; e.textContent = n; if (k) e.append(Object.assign(document.createElement('kbd'), { textContent: k })) });
 const setup = () => {
   if (uiReady) return; uiReady = true; const cv = $('lcdCv'); g = cv.getContext('2d');
   [['lcdL', 0], ['lcdR', 1]].forEach(([id, i]) => { $(id).addEventListener('pointerdown', e => { e.preventDefault(); cur && cur.btn(i) }); $(id).addEventListener('click', e => { if (!e.detail && cur) cur.btn(i) }) });
   cv.addEventListener('pointerdown', e => { const r = cv.getBoundingClientRect(); cur && cur.tap && cur.tap((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H) });
-  addEventListener('keydown', e => { if (!cur || e.repeat && cur.noRepeat) return; const k = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1] }[e.key];
-    if (k) { e.preventDefault(); cur.key ? cur.key(...k) : k[0] && cur.btn(k[0] > 0 ? 1 : 0) } else if (cur.key && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); cur.key(0, 0) } else if (cur.key && (e.key === 'z' || e.key === 'x')) cur.btn(e.key === 'x' ? 1 : 0) });
+  $('dpad').querySelectorAll('button').forEach(b => { const d = b.dataset.d.split(',').map(Number), f = () => cur && cur.key && cur.key(...d); b.addEventListener('pointerdown', e => { e.preventDefault(); f() }); b.addEventListener('click', e => { if (!e.detail) f() }) });
+  /* 用 e.code 判斷按鍵，開著注音輸入法或大寫鎖定也能玩 */
+  const KEYS = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] };
+  addEventListener('keydown', e => {
+    if (!cur || e.ctrlKey || e.metaKey || e.altKey || $('dev').classList.contains('idle')) return; const k = KEYS[e.code], hit = e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter';
+    if (!k && !hit || hit && e.target.closest && e.target.closest('#lcd button')) return; e.preventDefault(); if (e.repeat && cur.noRepeat) return;
+    if (k) cur.key ? cur.key(...k) : k[0] && cur.btn(k[0] > 0 ? 1 : 0); else if (cur.dpad) cur.btn(e.code === 'Space' || $('lcdL').hidden ? 1 : 0); else if (cur.key) cur.key(0, 0) });
 };
 const fit = () => { const cv = $('lcdCv'), s = Math.min(2.5, Math.max(1.5, (devicePixelRatio || 1) * cv.clientWidth / W)); cv.width = W * s; cv.height = H * s; g.setTransform(s, 0, 0, s, 0, 0); g._s = s };
 /* ---------- 淡彩底圖：像早期掌機印在螢幕上的背景，依棋子所在的場景更換 ----------
@@ -166,7 +172,7 @@ const clear = () => { g.drawImage(back, 0, 0, W, H) };
 /* ---------- 玩法一：接東西 ---------- */
 function catchGame(o, end) {
   const X = i => 64 + i * 58, rows = 6, beat = o.easy ? 330 : 250, total = o.easy ? 34 : 44; let pos = 2, t = 0, items = [], got = 0, bad = 0, drops = 0, thrower = 2, pose = 0, last = 0, acc = 0;
-  label('← 左', '右 →'); msg('接住星星，避開炸彈');
+  label('← 左|A 或 ←', '右 →|D 或 →'); msg('接住星星，避開炸彈');
   return { noRepeat: false, btn: i => { pos = Math.max(0, Math.min(4, pos + (i ? 1 : -1))); o.note(500, .04, .04, 'square') },
     state: () => ({ pos, items }),
     frame(now) { if (!last) last = now; acc += Math.min(200, now - last); last = now;
@@ -185,7 +191,7 @@ const BEATS = [[0, 0], [4, 1], [8, 0], [10, 0], [12, 1], [16, 0], [18, 1], [20, 
 function drumGame(o, end) {
   const st = o.easy ? 330 : 270, win = o.easy ? 230 : 170, lead = 7, X = [92, 268]; let t0 = 0, seen = 0, played = -1, ok = 0, pose = [0, 0], poseT = 0, flash = '';
   const notes = [...BEATS, ...(o.easy ? [] : [[14, 0], [15, 1], [30, 0], [31, 1]])].sort((a, b) => a[0] - b[0]).map(([b, l]) => ({ t: (b + lead) * st, l, s: 0 }));
-  label('左鼓', '右鼓'); msg('鼓點碰到橫線時，敲同一邊的鼓');
+  label('左鼓|A 或 ←', '右鼓|D 或 →'); msg('鼓點碰到橫線時，敲同一邊的鼓');
   return { noRepeat: true, btn(i) { const now = performance.now() - t0, n = notes.find(n => !n.s && n.l === i && Math.abs(n.t - now) < win); pose = i ? [0, 1] : [1, 0]; poseT = now; o.note(i ? 150 : 105, .16, .16, 'triangle'); if (n) { n.s = 1; ok++; flash = '準！' } else flash = '太早或太晚'; msg(flash) },
     state: () => ({ now: performance.now() - t0, notes }),
     frame(now) { if (!t0) t0 = now; if (seen && now - seen > 400) t0 += now - seen; seen = now; /* 切到別的 App 再回來，從原處繼續 */ const t = now - t0, step = Math.floor(t / st);
@@ -209,8 +215,8 @@ function fixedGame(o, end) {
       if (body.some(b => key(b) === key(p))) { found.push(p); marks[key(p)] = 'x'; dmg += 3; o.note(990, .2, .09, 'square'); s = '找到了！' }
       else { const d = Math.min(...body.filter(b => !found.some(f => key(f) === key(b))).map(b => dist(b, p))); marks[key(p)] = d; s = `落空，離牠 ${d} 格。` }
       if (found.length > 1 || left <= 0) { over = true; msg(s); return later(700, () => end(dmg, found.length > 1 ? '全部找到' : `找到 ${found.length} 處`)) } msg(`${s}　剩 ${left} 次`) }) };
-  label('', '丟飛鏢'); msg('牠佔兩格不會動，點一格丟飛鏢');
-  const self = { noRepeat: true, btn: () => fire(curs), key(dx, dy) { if (!dx && !dy) return fire(curs); curs = { c: Math.max(0, Math.min(C - 1, curs.c + dx)), r: Math.max(0, Math.min(Rr - 1, curs.r + dy)) } },
+  label('', '丟飛鏢|空白鍵'); msg('牠佔兩格不會動，選一格丟飛鏢');
+  const self = { noRepeat: true, dpad: true, btn: () => fire(curs), key(dx, dy) { if (!dx && !dy) return fire(curs); curs = { c: Math.max(0, Math.min(C - 1, curs.c + dx)), r: Math.max(0, Math.min(Rr - 1, curs.r + dy)) } },
     tap(x, y) { const c = Math.round((x - 60) / 60), q = Math.round((y - 62) / 62); if (c >= 0 && c < C && q >= 0 && q < Rr) fire({ c, r: q }) }, state: () => ({ body, found, busy, over, spot: p => [60 + p.c * 60, 62 + p.r * 62] }),
     frame() { clear(); num(14, 6, left, .8); bar(1 - dmg / 6); cells.forEach(p => { const x = X(p.c), y = Y(p.r), k = key(p), on = key(curs) === k; g.strokeStyle = INK; g.lineWidth = on ? 3 : 1; g.globalAlpha = on ? .9 : .35; g.strokeRect(x - 27, y - 41, 54, 56); g.globalAlpha = 1;
       seg(found.some(b => key(b) === k) || over && body.some(b => key(b) === k), () => beast(o.beast, x, y + 5, .72)); seg(shot && key(shot) === k, () => { star(x, y - 14, 13); circ(x, y - 14, 3, PAPER) }); if (typeof marks[k] === 'number') digit(x - 6, y - 24, marks[k], 1) }) } };
@@ -242,18 +248,18 @@ const covers = shake => { g.save(); const q = i => shake === i ? 2 : 0;
   const x = 196 + q(10); g.fillStyle = PAPER; g.fillRect(x - 6, 192, 12, 25); thin([[x - 4, 217], [x - 4, 204], [x - 9, 204], [x - 9, 193], [x + 9, 193], [x + 9, 204], [x + 4, 204], [x + 4, 217]], 2); thin([[x - 13, 193], [x, 184], [x + 13, 193], [x - 13, 193]], 2);
   [[306 + q(3), 90, 8], [330 + q(3), 91, 9]].forEach(([x, y, z]) => { g.beginPath(); g.arc(x, y, z, 0, PI2); g.fillStyle = tint[0]; g.fill(); g.lineWidth = 2; g.stroke() }); g.restore() };
 function duelGame(o, end) {
-  let me = 9, foe = pick([0, 2, 3, 7]), trap = null, act = 1, left = o.easy ? 9 : 8, hp = 3, dmg = 0, show = 0, shot = null, busy = false, curs = 9, over = false, phase = o.trap ? 'trap' : 'go', prints = -1, shake = -1, slash = 0, pose = [0, 0], dice = null;
-  const later = (ms, f) => setTimeout(() => { if (cur === self) f() }, ms), acts = () => label('移動', '丟飛鏢', act), floor = i => Math.floor(i / 4);
+  let me = 9, foe = pick([0, 2, 3, 7]), trap = null, act = 1, left = o.easy ? 9 : 8, hp = 3, dmg = 0, show = 0, shot = null, busy = false, curs = 5, over = false, phase = o.trap ? 'trap' : 'go', prints = -1, shake = -1, slash = 0, pose = [0, 0], dice = null;
+  const later = (ms, f) => setTimeout(() => { if (cur === self) f() }, ms), acts = () => { label('走過去|Enter', '丟飛鏢|空白鍵'); $('lcdL').disabled = !NEXT[me].includes(curs) }, floor = i => Math.floor(i / 4);
   /* 輕鬆：報出準確步數；標準：只聽得出遠近 */
   const far = d => o.easy ? `${d} 步外` : d <= 2 ? '很近' : d <= 4 ? '不遠' : '很遠';
   const hint = s => msg(`${s}　腳步聲：${far(STEPS[me][foe])}　剩 ${left} 次`);
   const finish = s => { over = true; show = 1e9; later(700, () => end(Math.min(6, dmg), s)) };
   const flee = () => { foe = pick(SPOTS.map((_, i) => i).filter(i => STEPS[me][i] >= 2 && i !== foe && i !== trap)); prints = -1 };
-  const after = s => { busy = false; pose = [0, 0]; if (hp <= 0) return finish('心用完了'); if (dmg >= 6) return finish('漂亮獲勝'); if (left <= 0) return finish('次數用完'); hint(s) };
+  const after = s => { busy = false; pose = [0, 0]; if (hp <= 0) return finish('心用完了'); if (dmg >= 6) return finish('漂亮獲勝'); if (left <= 0) return finish('次數用完'); acts(); hint(s) };
   /* 遇到怪物：玩家按鍵擲骰，點數大的打中對方；平手再擲。dice：[階段, 你的點數, 牠的點數, 開始時間] */
-  const clash = () => { show = Infinity; pose = [2, 1]; o.note(180, .25, .1, 'sawtooth'); dice = ['ask', 6, 6, 0]; label('', '擲骰子'); msg('遇到牠了！擲骰子，點數大的打中對方') };
+  const clash = () => { show = Infinity; pose = [2, 1]; o.note(180, .25, .1, 'sawtooth'); dice = ['ask', 6, 6, 0]; label('', '擲骰子|空白鍵'); msg('遇到牠了！擲骰子，點數大的打中對方') };
   const rollClash = () => { if (dice[0] !== 'ask') return; const a = Rules.die(), b = Rules.die(); dice = ['roll', a, b, performance.now()]; label('', ''); msg('擲骰中…'); [0, 1, 2, 3].forEach(k => o.note(300 + k * 40, .05, .05, 'square', k * .16));
-    later(850, () => { dice[0] = 'show'; if (a === b) { msg(`${a} 比 ${b}，平手！再擲一次`); return later(1100, () => { dice[0] = 'ask'; label('', '擲骰子') }) }
+    later(850, () => { dice[0] = 'show'; if (a === b) { msg(`${a} 比 ${b}，平手！再擲一次`); return later(1100, () => { dice[0] = 'ask'; label('', '擲骰子|空白鍵') }) }
       slash = performance.now() + 900; if (a > b) { dmg += 2; o.note(990, .2, .09, 'square'); msg(`你 ${a}、牠 ${b}：你贏了，造成 2 傷害！`) } else { hp--; o.note(110, .3, .12, 'sawtooth'); msg(`你 ${a}、牠 ${b}：牠贏了，你失去 1 顆心`) }
       later(1900, () => { dice = null; show = 0; acts(); flee(); after('牠又躲起來了。') }) }) };
   const enemy = s => { const d = STEPS[me][foe], q = Math.random(), was = foe;
@@ -266,17 +272,18 @@ function duelGame(o, end) {
     if (foe === me) return clash(); after(prints >= 0 ? `${s}${SPOTS[prints][2]}留下腳印。` : s) };
   const go = i => { if (busy || over) return; curs = i;
     if (phase === 'trap') { if (i === me) return msg('不能放在自己的位置'); trap = i; phase = 'go'; if (foe === i) foe = pick([0, 2, 3, 7].filter(n => n !== i)); acts(); o.note(660, .1, .07, 'square'); return hint(`${o.trap.name}埋伏在${SPOTS[i][2]}。`) }
-    if (act === 0) { if (!NEXT[me].includes(i)) return msg('只能走到相連的地方'); left--; busy = true; me = i; o.note(300, .06, .06, 'square'); return me === foe ? clash() : later(350, () => enemy('')) }
-    if (i === me) return msg('那是你自己的位置'); left--; busy = true; pose = [0, 1]; shot = { a: me, b: i, t: performance.now() }; o.note(700, .07, .06, 'square');
+    if (act === 0) { if (!NEXT[me].includes(i)) return msg('那裡太遠，只能走到閃爍箭頭的地方'); left--; busy = true; me = i; o.note(300, .06, .06, 'square'); return me === foe ? clash() : later(350, () => enemy('')) }
+    if (i === me) return msg('那是你自己的位置，先選別的地方'); left--; busy = true; pose = [0, 1]; shot = { a: me, b: i, t: performance.now() }; o.note(700, .07, .06, 'square');
     later(450, () => { shot = null; if (i === foe) { dmg += 3; show = performance.now() + 1000; o.note(990, .2, .09, 'square'); msg('命中！造成 3 傷害。'); return later(1050, () => { flee(); after('牠又躲起來了。') }) } enemy('沒打中。') }) };
-  if (phase === 'trap') { label('移動', '丟飛鏢'); msg(`點一個地方，讓${o.trap.name}埋伏`) } else { acts(); hint('牠隱形了！') }
-  const self = { noRepeat: true, btn(i) { if (dice) return i && rollClash(); if (phase === 'trap' || over) return; act = i; acts(); msg(i ? '點任何地方丟飛鏢' : '點發亮的地方移動') },
-    tap(x, y) { let b = 0, m = 1e9; SPOTS.forEach(([a, c], i) => { const d = Math.hypot(a - x, (c - 20 - y) * 1.1); if (d < m) { m = d; b = i } }); if (m < 46) go(b) },
-    key(dx, dy) { if (dice) { if (!dx && !dy) rollClash(); return } if (!dx && !dy) return go(curs); const c = curs % 4 + dx, f = floor(curs) + dy; if (c >= 0 && c < 4 && f >= 0 && f < 3) curs = f * 4 + c },
+  if (phase === 'trap') { label('', '埋伏在這裡|空白鍵'); msg(`選一個地方，讓${o.trap.name}埋伏`) } else { acts(); hint('牠隱形了！') }
+  const pickSpot = i => { if (busy || over) return; curs = i; if (phase === 'go') acts() };
+  const self = { noRepeat: true, dpad: true, btn(i) { if (dice) return i && rollClash(); if (over || phase === 'trap' && !i) return; act = i; go(curs) },
+    tap(x, y) { let b = 0, m = 1e9; SPOTS.forEach(([a, c], i) => { const d = Math.hypot(a - x, (c - 20 - y) * 1.1); if (d < m) { m = d; b = i } }); if (m < 46 && !dice) pickSpot(b) },
+    key(dx, dy) { if (dice) return; const c = curs % 4 + dx, f = floor(curs) + dy; if (c >= 0 && c < 4 && f >= 0 && f < 3) pickSpot(f * 4 + c) },
     state: () => ({ me, foe, dice, dmg, hp, body: [], found: [], phase, busy, over, spot: i => [SPOTS[i][0], SPOTS[i][1] - 20] }),
     frame(now) { clear(); num(14, 6, left, .8); bar(1 - dmg / 6); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i < hp); const blink = Math.floor(now / 350) % 2; scenery(blink ? shake : -1);
       SPOTS.forEach(([x, y], i) => { const isMe = i === me, isFoe = i === foe && now < show; if (!isMe) seg(false, () => hero(o.hero, x, y, [0, 0], .66));
-        const can = act === 0 && phase === 'go' && NEXT[me].includes(i) && !busy; if (can || i === curs) { g.save(); g.globalAlpha = i === curs ? .95 : blink ? .75 : .25; poly([[x - 6, y - 52], [x + 6, y - 52], [x, y - 45]]); g.restore() }
+        const can = phase === 'go' && NEXT[me].includes(i) && !busy; if (i === curs && !over) { g.save(); g.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => { const X = x + a * 23, Y = y - 23 + b * 27; g.moveTo(X - a * 9, Y); g.lineTo(X, Y); g.lineTo(X, Y - b * 9) }); g.lineWidth = 8; g.strokeStyle = '#fff6dc'; g.stroke(); g.lineWidth = 4; g.strokeStyle = '#a02c1e'; g.stroke(); g.restore() } else if (can) { g.save(); g.globalAlpha = blink ? .75 : .2; poly([[x - 6, y - 52], [x + 6, y - 52], [x, y - 45]]); g.restore() }
         if (i === trap) seg(true, () => beast(o.trap.t, x + 15, y + 4, .42)); if (i === prints) seg(blink, () => [[-7, 0], [1, -4], [9, 0]].forEach(([a, b]) => { g.beginPath(); g.ellipse(x + a, y + b, 3, 1.9, 0, 0, PI2); fill() }));
         if (isMe) seg(true, () => hero(o.hero, isFoe ? x - 13 : x, y - (blink && !busy ? 1.5 : 0), pose, .68)); if (isFoe) seg(true, () => beast(o.beast, isMe ? x + 15 : x, y, .74)) });
       covers(blink ? shake : -1);
@@ -294,7 +301,7 @@ function duelGame(o, end) {
 function climbGame(o, end) {
   const F = 6, L = F * 3 - 1, spot = i => { const f = Math.floor(i / F), c = i % F; return [f % 2 ? 290 - c * 50 : 40 + c * 50, 212 - f * 62] }, beat = o.easy ? 400 : 300;
   let at0 = 0, hp = 3, acc = 0, last = 0, t = 0, air = 0, over = false, ouch = 0, best = 0, wheels = [], next = 2;
-  msg('一直前進到最上面敲鐘，滾輪來了就跳'); label('前進', '跳');
+  msg('一直前進到最上面敲鐘，滾輪來了就跳'); label('前進|D 或 →', '跳|空白鍵 或 W');
   const done = (d, s) => { over = true; setTimeout(() => { if (cur === self) end(d, s) }, 900) };
   const crash = () => { if (over || air || ouch) return; const w = wheels.findIndex(w => w === at0); if (w < 0) return; wheels.splice(w, 1); hp--; ouch = 5; at0 = Math.max(0, at0 - 2); o.note(110, .3, .12, 'sawtooth'); if (hp <= 0) { msg('心用完了'); done(Math.min(3, Math.floor(best / L * 4)), `走到第 ${Math.floor(best / F) + 1} 層`) } else msg('被滾輪撞到，退後兩步') };
   const self = { noRepeat: true,
@@ -315,7 +322,7 @@ function climbGame(o, end) {
 const EYES = { 100: [28, [-6.5, 6.5]], 102: [43, [-5.5, 5.5]], 103: [41, [-5.5, 5.5]], 104: [30, [-5.8, 5.8]], 105: [25, [-5.6, 5.6]], 106: [30, [.4, 11.6]], 107: [30, [-5.2, 5.2]], 108: [33, [-5.4, 5.4]], 109: [39, [-3.8, 3.8]], 110: [47, [-5.6, 5.6]], 111: [46, [-6.6, 6.6]], 112: [40, [-5.4, 5.4]], 113: [37, [28]], 14: [43, [-3]], 16: [35, [-7, 7]], 17: [32, [-6.4, 6.4]], 18: [30, [-5.2, 5.2]], 19: [46, [-6.4, 6.4]], 20: [43, [-10, 10]], 21: [48, [-6, 6]], 22: [58, [-8.5, 0, 8.5]], 23: [48, [1]], 24: [40, [-5.2, 5.2]], 25: [47, [-4.4, 4.4]], 26: [42, [0]], 27: [59, [-2.6, 2.6]], 114: [46, [-5]], 115: [30, [-27, 27]], 116: [43, [-7.6, 7.6]], 117: [0, []], 15: [20, [-15, -3]], 6: [10, [-5.8, 5.8]], 7: [34, [-5.8, 5.8]], 8: [31, [-6]], 10: [35, [-5.6, 5.6]], 11: [38, [-5.8, 5.8]], 12: [36, [-6.4, 6.4]], 13: [23, [-5.4, 5.4]] };
 function sneakGame(o, end) {
   const N = 7, X = i => 38 + i * 42, beat = o.easy ? 520 : 420, NIGHT = o.easy ? 10 : 9; let me = 0, has = false, got = 0, hp = 3, acc = 0, last = 0, t = 0, mode = 0, left = 6, naps = 0, ouch = 0, over = false, moved = 0;
-  msg('牠睡著才能走。拿右邊的星星搬回左邊，共 3 顆'); label('← 左', '右 →');
+  msg('牠睡著才能走。拿右邊的星星搬回左邊，共 3 顆'); label('← 左|A 或 ←', '右 →|D 或 →');
   const done = s => { over = true; setTimeout(() => { if (cur === self) end(got * 2, s) }, 900) };
   const self = { noRepeat: true,
     btn(i) { if (over || ouch > 2) return; if (mode === 2) { hp--; ouch = 6; has = false; me = Math.max(0, me - 2); o.note(110, .3, .12, 'sawtooth'); if (hp <= 0) { msg('心用完了'); return done(`搬回 ${got} 顆星`) } return msg('被發現了！牠睜眼時不要動') }
@@ -340,14 +347,14 @@ const GAMES = { catch: catchGame, drum: drumGame, fixed: fixedGame, moving: duel
 const HELP = {
   catch: ['接東西', '接住掉下來的星星，接到越多，傷害越高。', ['按「左」「右」移動。', '炸彈不要接，接到會失去 1 顆心。', '上方的橫條是剩餘時間。']],
   drum: ['打鼓', '跟著節奏敲鼓，打準越多，傷害越高。', ['圓點從上面落下，有左右兩排。', '圓點碰到橫線時，按同一邊的鼓。', '沒打準不會扣心。']],
-  fixed: ['找出躲藏處', '找出牠佔住的兩格，每找到一格造成 3 傷害。', ['點一格丟飛鏢，牠不會移動。', '沒打中時，格子上的數字是離牠幾格。', '左上角是剩餘飛鏢。']],
-  moving: ['隱密躲藏', '怪物隱形了，猜出位置，用飛鏢打牠。', ['每次選「移動」走一步，或「丟飛鏢」丟向任何地方，然後換牠行動。沒有倒數，慢慢想。', '下方的「腳步聲」提示你離牠多遠；閃爍的腳印是牠剛離開的地方。', '飛鏢命中造成 3 傷害。被牠的飛鏢打中，失去 1 顆心。', '走到同一處會遇到牠，雙方擲骰：你大，牠受 2 傷害；牠大，你失去 1 顆心；平手再擲。', '躲在草叢、樹頂、石燈籠，可以擋住飛鏢。', '左上角是剩餘次數，上方橫條是牠的血。']],
+  fixed: ['找出躲藏處', '找出牠佔住的兩格，每找到一格造成 3 傷害。', ['直接點一格就會丟飛鏢；也可以用十字鍵選格子，再按「丟飛鏢」。牠不會移動。', '沒打中時，格子上的數字是離牠幾格。', '左上角是剩餘飛鏢。']],
+  moving: ['隱密躲藏', '怪物隱形了，猜出位置，用飛鏢打牠。', ['先用十字鍵（或直接點畫面）選一個地方，外框就是你選的位置。', '再按「走過去」或「丟飛鏢」，然後換牠行動。只能走到有閃爍箭頭的地方，飛鏢可以丟到任何地方。沒有倒數，慢慢想。', '下方的「腳步聲」提示你離牠多遠；閃爍的腳印是牠剛離開的地方。', '飛鏢命中造成 3 傷害。被牠的飛鏢打中，失去 1 顆心。', '走到同一處會遇到牠，雙方擲骰：你大，牠受 2 傷害；牠大，你失去 1 顆心；平手再擲。', '躲在草叢、樹頂、石燈籠，可以擋住飛鏢。', '左上角是剩餘次數，上方橫條是牠的血。']],
   climb: ['滾輪山道', '一路走到最上面敲鐘。', ['按「前進」走一步。', '滾輪滾到面前時按「跳」，讓它從腳下過去。', '被撞到會失去 1 顆心，並退後兩步。']],
   sneak: ['夜半搬星', '把右邊的 3 顆星星搬回左邊，每顆造成 2 傷害。', ['一次搬一顆，按「左」「右」走路。', '出現 Z：牠睡著了，可以走。出現「?」：牠快醒了，準備停下。', '出現「!」：牠睜開眼睛，這時移動會失去 1 顆心。', '上方的橫條是離天亮的時間。']]
 };
 const guide = o => { const [n, goal, how] = HELP[o.game], list = [...how], pals = o.game === 'moving' && o.pals || [];
   /* 選一位同伴埋伏；預設最強的一位，也可以不派 */
-  $('helpP').hidden = !pals.length; if (pals.length) { list.splice(4, 0, '開始後先點一個地方讓同伴埋伏，牠走到那裡就會受傷。'); o.trap = pals[0];
+  $('helpP').hidden = !pals.length; if (pals.length) { list.splice(5, 0, '開始後先選一個地方讓同伴埋伏，牠走到那裡就會受傷。'); o.trap = pals[0];
     const draw = () => { $('helpC').replaceChildren(...[...pals, null].map(p => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', o.trap === p); b.innerHTML = p ? `${cardSVG(p.t)}<span>${p.name}<br>${p.power} 傷害</span>` : '<span>不派同伴</span>'; b.onclick = () => { o.trap = p; draw(); }; return b })) }; draw() } $('helpT').textContent = n; $('helpG').textContent = goal; $('helpL').replaceChildren(...list.map(t => { const li = document.createElement('li'); li.textContent = t; return li })) };
 const play = o => new Promise(ok => {
   setup(); $('lcd').hidden = false; document.body.classList.add('lcd'); guide(o); fit(); setPlace(o.place);
@@ -357,7 +364,7 @@ const play = o => new Promise(ok => {
   const start = practice => {
     $('dev').classList.remove('idle'); $('devName').textContent = practice ? '練習中（不計分）' : '學徒掌上機'; $('bTry').hidden = $('helpP').hidden = true; $('bGo').hidden = !practice; $('bGo').textContent = '結束練習，正式開始'; $('lcd').scrollTop = 0; let done = false;
     const end = (d, s) => { if (done) return; done = true; const me = cur; msg(`${s}，造成 ${d} 傷害`); o.note(d > 3 ? 784 : 392, .3, .08, 'square'); setTimeout(() => { if (cur !== me) return; practice ? intro(`練習結束：造成 ${d} 傷害（不計分）`) : close(d) }, 1300) };
-    const me = cur = GAMES[o.game](o, end); fit(); const loop = () => { if (cur !== me) return; if (!done || me.key) me.frame(performance.now()); requestAnimationFrame(loop) }; requestAnimationFrame(loop) };
+    const me = cur = GAMES[o.game](o, end); $('dev').classList.toggle('dp', !!me.dpad); if (document.activeElement) document.activeElement.blur(); fit(); const loop = () => { if (cur !== me) return; if (!done || me.key) me.frame(performance.now()); requestAnimationFrame(loop) }; requestAnimationFrame(loop) };
   $('bGo').onclick = () => start(false); $('bTry').onclick = () => start(true); intro();
 });
 return { play, stop() { cur = null; document.body.classList.remove('lcd'); if ($('lcd')) $('lcd').hidden = true }, state: () => cur && cur.state() };
