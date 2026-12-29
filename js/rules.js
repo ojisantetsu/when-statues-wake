@@ -173,15 +173,17 @@
   const aiChallenge = () => 1 + Math.floor(Math.random() * 5);       // 電腦的挑戰表現：1～5
   /* 電腦的能量使用：剛好能打倒才用 */
   const aiSpend = (p, need) => need > 0 && need <= p.energy ? need : 0;
-  function aiScore(ps, i, o, ms) {
+  /* seen：已經有人踩過的腳印格。沒踩過的格子，電腦也只能猜，不偷看 */
+  function aiScore(ps, i, o, ms, seen) {
     const p = ps[i];
     {
       const en = Math.min(CAP, p.energy + o.save), k = kind(o.to);
       let s = (o.to - p.pos) * .55 + (en - p.energy) * .8;
       if (k === 'goal') s += 3 + bellStars(ps, p) * 3;
       if (MAP.star && zoneOf(o.to) > (p.zone || 0)) s += 4;
-      if (k === 'monster' && !monsterAt(ms, o.to)) s += 3;
-      else if (k === 'monster') { const m = monsterAt(ms, o.to), win = Math.max(.05, Math.min(1, (en + 6.5 - m.hp + 3) / 6)); s += win * BEASTS[m.t].stars * 4.5 - (1 - win); }
+      const foeVal = (hp, stars) => { const win = Math.max(.05, Math.min(1, (en + 6.5 - hp + 3) / 6)); return win * stars * 4.5 - (1 - win) };
+      if (k === 'monster' && seen && !seen.includes(o.to)) { const B = MAP.beasts, met = seen.filter(c => monsterAt(ms, c)).length + ps.reduce((n, q) => n + q.cards.length, 0), q = Math.max(0, B.length - met) / Math.max(1, MONSTERS.length - seen.length); s += q * B.reduce((n, t) => n + foeVal(BEASTS[t].hp, BEASTS[t].stars), 0) / B.length + (1 - q) * 3; }
+      else if (k === 'monster') { const m = monsterAt(ms, o.to); s += m ? foeVal(m.hp, BEASTS[m.t].stars) : 3; }
       if (k === 'up') s += (UPS[o.to] - o.to) * .55;
       if (k === 'down') s -= en >= GRAB ? 1.5 : 3;
       if (k === 'energy') s += 1.3;
@@ -189,8 +191,8 @@
       return s + bumped(ps, i, o.to).length;
     }
   }
-  const ai = (ps, i, opts, ms) => opts.reduce((a, b) => aiScore(ps, i, b, ms) > aiScore(ps, i, a, ms) ? b : a);
-  const aiReroll = (ps, i, opts, ms) => ps[i].items.includes('star') && Math.max(...opts.map(o => aiScore(ps, i, o, ms))) < 5; // 這次選項都不好才重擲
+  const ai = (ps, i, opts, ms, seen) => opts.reduce((a, b) => aiScore(ps, i, b, ms, seen) > aiScore(ps, i, a, ms, seen) ? b : a);
+  const aiReroll = (ps, i, opts, ms, seen) => ps[i].items.includes('star') && Math.max(...opts.map(o => aiScore(ps, i, o, ms, seen))) < 5; // 這次選項都不好才重擲
   /* 結局：星星來源與趣味稱號（每人一個，不影響名次） */
   const starFrom = p => [['同伴', p.cards.reduce((n, t) => n + BEASTS[t].stars, 0)], ['敲鐘', p.sBell || 0], ['新區域', p.sZone || 0], ['試煉', p.sTrial || 0]].filter(x => x[1]);
   const TITLES = [ // [稱號, 取哪個紀錄, 說明]
