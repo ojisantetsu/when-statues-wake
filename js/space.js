@@ -337,7 +337,7 @@ const draw=()=>{const y=K.yaw+off,p=cl(K.pitch+offP,-.3,1.25),kn=v3(K.nx,K.ny,K.
  PL.forEach(P=>{const d=cam.position.clone().sub(P.c),m=P.r+2.6;if(d.length()<m)cam.position.copy(P.c).addScaledVector(d.normalize(),m)});cam.lookAt(K.x,K.y,K.z);
  const w=ss(70,120,K.d);PL.forEach((P,k)=>groups[k].visible=w>0||k===here||(wide&&k===zone[wide])||cam.position.distanceTo(P.c)>P.r+15);
  if(!calm){ember(clock);spin.forEach(([o,s])=>o.rotation.z=clock*s);ring1.children.forEach(c=>c.type=='Group'&&(c.rotation.z=clock*.03));if(!tw.size)bell.rotation.z=Math.sin(clock*.7)*.04}
- const ct=calm?.12:(clock*.018+.1)%1;ship.position.copy(shipC.getPointAt(ct));ship.lookAt(ship.position.clone().sub(shipC.getTangentAt(ct)));
+ const ct=calm?.12:(clock*.018+.1)%1;ship.position.copy(shipC.getPointAt(ct));ship.lookAt(ship.position.clone().add(shipC.getTangentAt(ct)));
  rings.forEach((o,i)=>{const s=calm?1:1+Math.sin(clock*5+i)*.09,f=s*Math.max(1,K.d/32);o.scale.set(f,f,f)}); // 鏡頭拉遠時光圈跟著放大
  cam.updateMatrixWorld();U.wide.value=w;U.time.value=calm?3:clock;U.line.value=.55-.25*w;U.fA.value=K.d+6;U.sh.value.set(y*1.1+K.x*.004+kn.x*.5,p*1.1-K.y*.003-kn.z*.4);M.gl.uniforms.t.value=calm?3:clock;M.gl.uniforms.k.value=cv.height/(2*Math.tan(.2618));
  R.setRenderTarget(rs);R.render(sky,oc);R.setRenderTarget(r1);R.clear();R.render(blit,oc);R.render(scene,cam);
