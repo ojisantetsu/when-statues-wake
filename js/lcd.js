@@ -21,6 +21,30 @@ const num = (x, y, n, s = 1) => { digit(x, y, n > 9 ? Math.floor(n / 10) % 10 : 
 
 /* ---------- 角色：學徒的動作圖案在 ink.js。每個位置都有自己的動作，像真的液晶掌機 ---------- */
 const hero = (k, x, y, pose, s, flip) => { if (ghost) g.globalAlpha = .1; Ink.hero(g, k, x, y, pose, s, flip) };
+/* ---------- 每隻異獸自己的場景。玩法共用，換上不同道具和用詞，規則、難度完全一樣 ----------
+   scene 戰鬥前的說明、good 要拿的東西、bad 要躲的東西、mine 玩家丟的、his 牠丟的、sign 牠留下的痕跡、words 換掉說明裡的用詞、fx 特別效果 */
+const SKIN = [
+  { scene: '隱密躲藏：牠藏在風裡，留意飄動的葉子，猜出牠在哪裡。', his: 'leaf', sign: 'leaf', words: [['腳印', '落葉'], ['牠的飛鏢', '牠的風刃'], ['牠丟飛鏢', '牠吹出風刃']] },
+  { scene: '打鼓：跟著雷聲敲雷鼓，打準就會閃電。', bead: 'bolt', words: [['圓點', '閃電'], ['鼓點', '閃電']], fx: 'thunder' },
+  { scene: '找出躲藏處：牠躲在火光裡不動，潑水找出牠。', mine: 'bucket', words: [['丟飛鏢', '潑水'], ['飛鏢', '水桶']] },
+  { scene: '打鼓：三張嘴輪流唱歌，跟著音符敲鼓。', bead: 'note', words: [['圓點', '音符'], ['鼓點', '音符']] },
+  { scene: '接東西：牠從懸崖上丟蛋下來，接住蛋，小心石頭。', good: 'egg', bad: 'rock', words: [['星星', '蛋'], ['顆星', '顆蛋'], ['炸彈', '石頭']] },
+  { scene: '隱密躲藏：只看得到飄動的狐火，猜出牠在哪裡。', his: 'flame', sign: 'flame', words: [['腳印', '狐火'], ['牠的飛鏢', '牠的狐火'], ['牠丟飛鏢', '牠丟出狐火']] },
+  { scene: '接東西：五條尾巴甩出果子，接住果子，小心蜂窩。', good: 'fruit', bad: 'hive', words: [['星星', '果子'], ['顆星', '顆果子'], ['炸彈', '蜂窩']] },
+  { scene: '滾輪山道：牠用角撞下大石頭，跳過去，爬到最上面敲鐘。', roll: 'rock', words: [['滾輪山道', '落石山道'], ['滾輪', '石頭']] },
+  { scene: '夜半搬星：牠看門時打瞌睡，偷偷搬走 3 根肉骨頭。', good: 'bone', words: [['夜半搬星', '夜半搬骨頭'], ['顆星星', '根骨頭'], ['顆星', '根骨頭'], ['星星', '骨頭']] },
+  { scene: '打鼓：牠捶著胸口打拍子，跟著敲鼓。', bead: 'fist', words: [['圓點', '拳頭'], ['鼓點', '拳頭']] },
+  { scene: '找出躲藏處：牠躲在乾裂的沙地下，倒水把牠找出來。', mine: 'bucket', words: [['丟飛鏢', '倒水'], ['飛鏢', '水桶']], fx: 'dry' },
+  { scene: '接東西：十個身體丟出珍珠，接住珍珠，小心海膽。', good: 'pearl', bad: 'urchin', words: [['星星', '珍珠'], ['顆星', '顆珍珠'], ['炸彈', '海膽']] },
+  { scene: '滾輪山道：牠帶來洪水，跳過漩渦，爬到最上面敲鐘。', roll: 'wave', words: [['滾輪山道', '洪水山道'], ['滾輪滾', '漩渦捲'], ['滾輪', '漩渦']] },
+  { scene: '夜半搬星：趁牠打瞌睡，偷偷搬走 3 顆珍珠。', good: 'pearl', words: [['夜半搬星', '夜半搬珍珠'], ['顆星星', '顆珍珠'], ['顆星', '顆珍珠'], ['星星', '珍珠']] },
+  { scene: '夜半搬星：牠閉眼是黑夜，睜眼就變白天。天黑時才能搬星星。', fx: 'daynight' },
+  { scene: '滾輪山道：兩個頭噴出隕石，跳過去，爬到最上面敲鐘。', roll: 'meteor', words: [['滾輪山道', '隕石山道'], ['滾輪', '隕石']] },
+  { scene: '隱密躲藏：牠隱形了，會丟出飛斧。猜出牠在哪裡。', his: 'axe', words: [['牠的飛鏢', '牠的飛斧'], ['牠丟飛鏢', '牠丟飛斧']] },
+  { scene: '打鼓：牠跟著節拍跳舞，看音符敲鼓。', bead: 'note', words: [['圓點', '音符'], ['鼓點', '音符']], fx: 'dance' }
+];
+let skin = {}; const said = t => (skin.words || []).reduce((s, [a, b]) => s.split(a).join(b), t);
+const good = (x, y, r = 9) => prop(skin.good || 'star', x, y, r / 11), risky = (x, y) => prop(skin.bad || 'bomb', x, y, .88);
 /* 同伴依 BEASTS 編號（0 起）；異獸是 100 + FOES 編號 */
 const beast = (t, x, y, s = 1, opt) => { if (t < 100) return pal(t, x, y, s); if (ghost) g.globalAlpha = .1; Ink.foe(g, t - 100, x, y, s * .84, opt) };
 const pal = (t, x, y, s = 1) => at(x, y, s, () => {
@@ -82,9 +106,9 @@ const heart = (x, y, on) => seg(on, () => prop('heart', x, y + 1, .95));
 const bar = v => { for (let i = 0; i < 12; i++) seg(i < Math.round(v * 12), () => rect(108 + i * 12, 9, 9, 6)) };
 
 /* ---------- 外殼與按鍵 ---------- */
-const msg = t => $('lcdMsg').textContent = t;
+const msg = t => $('lcdMsg').textContent = said(t);
 /* 按鈕文字寫成「名稱|鍵盤按鍵」，按鍵只在有滑鼠鍵盤的裝置顯示（見 css 的 kbd） */
-const label = (a, b) => [['lcdL', a], ['lcdR', b]].forEach(([id, t]) => { const [n, k] = t.split('|'), e = $(id); e.hidden = !t; e.disabled = false; e.textContent = n; if (k) e.append(Object.assign(document.createElement('kbd'), { textContent: k })) });
+const label = (a, b) => [['lcdL', a], ['lcdR', b]].forEach(([id, t]) => { const [n, k] = said(t).split('|'), e = $(id); e.hidden = !t; e.disabled = false; e.textContent = n; if (k) e.append(Object.assign(document.createElement('kbd'), { textContent: k })) });
 const setup = () => {
   if (uiReady) return; uiReady = true; const cv = $('lcdCv'); g = cv.getContext('2d');
   [['lcdL', 0], ['lcdR', 1]].forEach(([id, i]) => { $(id).addEventListener('pointerdown', e => { e.preventDefault(); cur && cur.btn(i) }); $(id).addEventListener('click', e => { if (!e.detail && cur) cur.btn(i) }) });
@@ -145,7 +169,7 @@ function catchGame(o, end) {
       clear(); bar(1 - t / total); num(258, 7, got, .75); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i >= bad);
       g.save(); g.fillStyle = tint[1]; g.strokeStyle = INK; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, 104); g.lineTo(82, 104); g.quadraticCurveTo(90, 108, 82, 114); g.lineTo(58, 116); g.quadraticCurveTo(40, 132, 0, 138); g.closePath(); g.fill(); g.stroke(); g.restore();
       seg(!toss, () => beast(o.beast, 42, 97, .84, { flip: 1 })); seg(!!toss, () => beast(o.beast, 47, 95, .84, { flip: 1, rot: .2 }));
-      for (let c = 0; c < 5; c++) { for (let r = 1; r < rows; r++) { const e = items.find(e => e.c === c && e.r === r), [x, y] = at6(c, r); seg(!!e, () => e && e.bomb ? bomb(x, y) : star(x, y, 9)) } seg(c === pos, () => hero(o.hero, X(c), 211, hurtT > t && c === pos ? 'hurt' : pose && c === pos ? 'carry' : CATCH[c], .74, c < 2)) }
+      for (let c = 0; c < 5; c++) { for (let r = 1; r < rows; r++) { const e = items.find(e => e.c === c && e.r === r), [x, y] = at6(c, r); seg(!!e, () => e && e.bomb ? risky(x, y) : good(x, y)) } seg(c === pos, () => hero(o.hero, X(c), 211, hurtT > t && c === pos ? 'hurt' : pose && c === pos ? 'carry' : CATCH[c], .74, c < 2)) }
       line([[84, 221], [352, 221]], 2);
       const all = drops - Math.floor(drops / 4); if (t >= total || bad >= 3) end(Math.max(0, Math.min(6, Math.round(got / Math.max(1, all) * 6 - bad))), `接到 ${got} 顆星`) } };
 }
@@ -162,9 +186,11 @@ function drumGame(o, end) {
       while (played < step) { played++; const f = TUNE[played - lead]; if (played < lead ? played % 2 === 0 : f) o.note(played < lead ? 220 : f, .22, .05, 'square') }
       notes.forEach(n => { if (!n.s && t - n.t > win) n.s = 2 }); if (t - poseT > 160) pose = [0, 0];
       clear(); bar(1 - t / ((lead + 33) * st)); num(14, 8, ok);
-      X.forEach((x, l) => { for (let r = 0; r < 7; r++) { const y = 38 + r * 19, on = notes.some(n => n.l === l && n.s !== 1 && Math.round((n.t - t) / st) === 6 - r); seg(on, () => prop('bead', x, y, .95)) }
+      X.forEach((x, l) => { for (let r = 0; r < 7; r++) { const y = 38 + r * 19, on = notes.some(n => n.l === l && n.s !== 1 && Math.round((n.t - t) / st) === 6 - r); seg(on, () => prop(skin.bead || 'bead', x, y, .95)) }
         line([[x - 34, 166], [x - 14, 166]], 3); line([[x + 14, 166], [x + 34, 166]], 3); seg(true, () => prop('drum', x, 203 + (pose[l] ? 2 : 0), .88)); seg(pose[l], () => { [-1, 1].forEach(d => { line([[x + d * 32, 178], [x + d * 40, 170]], 3); line([[x + d * 35, 187], [x + d * 45, 184]], 3) }) }) });
-      seg(step % 2 === 0, () => beast(o.beast, 180, 98, .95, { rot: -.07 })); seg(step % 2 === 1, () => beast(o.beast, 180, 92, .95, { rot: .09 })); [[0, 0], [1, 0], [0, 1]].forEach(p => seg(p + '' === pose + '', () => hero(o.hero, 180, 206, p[0] || p[1] ? 'hit' : 'drum', 1.1, p[0])));
+      if (skin.fx === 'thunder' && flash === '準！' && t - poseT < 160) { g.save(); g.globalAlpha = .16; g.fillStyle = '#fff6c8'; g.fillRect(0, 26, W, H); g.restore(); seg(true, () => { prop('bolt', 128, 62, 1.7, .2); prop('bolt', 234, 62, 1.7, -.2) }) }
+      if (skin.fx === 'dance') [[164, 98, -.16, 0], [176, 88, .1, 0], [196, 98, .16, 1], [184, 88, -.1, 1]].forEach(([x, y, rot, flip], i) => seg((step % 4 + 4) % 4 === i, () => beast(o.beast, x, y, .95, { rot, flip })));
+      else { seg(step % 2 === 0, () => beast(o.beast, 180, 98, .95, { rot: -.07 })); seg(step % 2 === 1, () => beast(o.beast, 180, 92, .95, { rot: .09 })) } [[0, 0], [1, 0], [0, 1]].forEach(p => seg(p + '' === pose + '', () => hero(o.hero, 180, 206, p[0] || p[1] ? 'hit' : 'drum', 1.1, p[0])));
       if (t > (lead + 33) * st) end(Math.min(6, Math.round(ok / notes.length * 6)), `打準 ${ok} / ${notes.length} 下`) } };
 }
 /* ---------- 玩法三：固定躲藏。5×3 棋盤，牠佔兩格不動，落空會顯示距離 ---------- */
@@ -182,8 +208,8 @@ function fixedGame(o, end) {
   label('', '丟飛鏢|空白鍵'); msg('牠佔兩格不會動，選一格丟飛鏢');
   const self = { noRepeat: true, dpad: true, btn: () => fire(curs), key(dx, dy) { if (!dx && !dy) return fire(curs); curs = { c: Math.max(0, Math.min(C - 1, curs.c + dx)), r: Math.max(0, Math.min(Rr - 1, curs.r + dy)) } },
     tap(x, y) { const c = Math.round((x - 60) / 60), q = Math.round((y - 62) / 62); if (c >= 0 && c < C && q >= 0 && q < Rr) fire({ c, r: q }) }, state: () => ({ body, found, busy, over, spot: p => [60 + p.c * 60, 62 + p.r * 62] }),
-    frame() { clear(); num(14, 6, left, .8); bar(1 - dmg / 6); cells.forEach(p => { const x = X(p.c), y = Y(p.r), k = key(p), on = key(curs) === k; g.strokeStyle = INK; g.lineWidth = on ? 3 : 1; g.globalAlpha = on ? .9 : .35; g.strokeRect(x - 27, y - 41, 54, 56); g.globalAlpha = 1;
-      seg(found.some(b => key(b) === k) || over && body.some(b => key(b) === k), () => beast(o.beast, x, y + 5, .72)); seg(shot && key(shot) === k, () => { prop('dart', x, y - 14, 1.25) }); if (typeof marks[k] === 'number') digit(x - 6, y - 24, marks[k], 1) }) } };
+    frame() { clear(); if (skin.fx === 'dry') { g.save(); g.globalAlpha = .8; g.fillStyle = '#e3c897'; g.fillRect(0, 26, W, H); g.globalAlpha = 1; g.strokeStyle = '#b9935c'; g.lineWidth = 2; g.lineCap = 'round'; [[[20, 60], [44, 80], [38, 112]], [[44, 80], [82, 92], [96, 130]], [[82, 92], [118, 66]], [[330, 50], [306, 84], [322, 120], [300, 160]], [[306, 84], [262, 96], [236, 70]], [[96, 130], [70, 170], [88, 212]], [[96, 130], [150, 150], [170, 196]], [[150, 150], [204, 130], [262, 96]], [[204, 130], [232, 176], [220, 214]], [[232, 176], [300, 160], [340, 190]]].forEach(c => { g.beginPath(); c.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke() }); g.restore() } num(14, 6, left, .8); bar(1 - dmg / 6); cells.forEach(p => { const x = X(p.c), y = Y(p.r), k = key(p), on = key(curs) === k; g.strokeStyle = INK; g.lineWidth = on ? 3 : 1; g.globalAlpha = on ? .9 : .35; g.strokeRect(x - 27, y - 41, 54, 56); g.globalAlpha = 1;
+      seg(found.some(b => key(b) === k) || over && body.some(b => key(b) === k), () => beast(o.beast, x, y + 5, .72)); seg(shot && key(shot) === k, () => { prop(skin.mine || 'dart', x, y - 14, 1.25) }); if (typeof marks[k] === 'number') digit(x - 6, y - 24, marks[k], 1) }) } };
   return self;
 }
 const bubble = (x, y, t) => { circ(x, y, 9); g.fillStyle = PAPER; g.shadowColor = 'transparent'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + 1) };
@@ -248,7 +274,7 @@ function duelGame(o, end) {
     frame(now) { clear(); num(14, 6, left, .8); bar(1 - dmg / 6); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i < hp); const blink = Math.floor(now / 350) % 2; scenery(blink ? shake : -1);
       SPOTS.forEach(([x, y], i) => { const isMe = i === me, isFoe = i === foe && now < show; if (!isMe) seg(false, () => hero(o.hero, x, y - 2, HIDE[i], .66, WEST[i]));
         const can = phase === 'go' && NEXT[me].includes(i) && !busy; if (i === curs && !over) { g.save(); g.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => { const X = x + a * 23, Y = y - 23 + b * 27; g.moveTo(X - a * 9, Y); g.lineTo(X, Y); g.lineTo(X, Y - b * 9) }); g.lineWidth = 8; g.strokeStyle = '#fff6dc'; g.stroke(); g.lineWidth = 4; g.strokeStyle = '#a02c1e'; g.stroke(); g.restore() } else if (can) { g.save(); g.globalAlpha = blink ? .75 : .2; poly([[x - 6, y - 52], [x + 6, y - 52], [x, y - 45]]); g.restore() }
-        if (i === trap) seg(true, () => beast(o.trap.t, x + 15, y + 4, .42)); if (i === prints) seg(blink, () => [[-7, 0], [1, -4], [9, 0]].forEach(([a, b]) => { g.beginPath(); g.ellipse(x + a, y + b, 3, 1.9, 0, 0, PI2); fill() }));
+        if (i === trap) seg(true, () => beast(o.trap.t, x + 15, y + 4, .42)); if (i === prints) seg(blink, () => skin.sign ? prop(skin.sign, x, y - 8, .8) : [[-7, 0], [1, -4], [9, 0]].forEach(([a, b]) => { g.beginPath(); g.ellipse(x + a, y + b, 3, 1.9, 0, 0, PI2); fill() }));
         if (isMe) seg(true, () => hero(o.hero, isFoe ? x - 13 : x, y - 2 - (blink && !busy ? 1.5 : 0), pose || HIDE[i], .68, pose ? left0 : WEST[i])); if (isFoe) seg(true, () => beast(o.beast, isMe ? x + 15 : x, y, .74)) });
       covers(blink ? shake : -1);
       if (now < slash && blink) seg(true, () => { const [x, y] = SPOTS[me]; line([[x - 8, y - 48], [x + 12, y - 8]], 3); line([[x + 12, y - 48], [x - 8, y - 8]], 3) });
@@ -258,7 +284,7 @@ function duelGame(o, end) {
           seg(true, () => { side > 0 ? hero(o.hero, x, 100, win === 1 ? 'carry' : win === -1 ? 'hurt' : 'ready', .62) : beast(o.beast, x, 100, .74) }); g.save(); g.strokeStyle = INK; g.lineWidth = 3; g.fillStyle = '#e9edd9'; g.beginPath(); g.rect(x - 24, 114 + dy, 48, 48); g.fill(); g.stroke(); g.restore();
           if (dice[0] === 'ask') { g.save(); g.fillStyle = INK; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, 139); g.restore() } else [[[0, 0]], [[-1, -1], [1, 1]], [[-1, -1], [0, 0], [1, 1]], [[-1, -1], [1, -1], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]]][n - 1].forEach(([a, b]) => seg(true, () => circ(x + a * 13, 138 + dy + b * 13, 4))); g.globalAlpha = 1 });
         g.save(); g.fillStyle = INK; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(win > 0 ? '＞' : win < 0 ? '＜' : dice[0] === 'show' ? '＝' : '：', 180, 138); g.restore() }
-      if (shot) { const t = Math.min(1, (now - shot.t) / 420), A = SPOTS[shot.a], B = SPOTS[shot.b], x = A[0] + (B[0] - A[0]) * t, y = A[1] - 18 + (B[1] - A[1]) * t - Math.sin(t * Math.PI) * 16; seg(true, () => { prop('dart', x, y, .95, now / 60) }) } } };
+      if (shot) { const t = Math.min(1, (now - shot.t) / 420), A = SPOTS[shot.a], B = SPOTS[shot.b], x = A[0] + (B[0] - A[0]) * t, y = A[1] - 18 + (B[1] - A[1]) * t - Math.sin(t * Math.PI) * 16; seg(true, () => { prop(shot.a === me ? 'dart' : skin.his || 'dart', x, y, .95, now / 60) }) } } };
   return self;
 }
 /* ---------- 玩法五：滾輪山道。沿三層坡道往上走，滾輪來了就跳過 ---------- */
@@ -284,7 +310,7 @@ function climbGame(o, end) {
       clear(); bar(at0 / L); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i < hp); const blink = Math.floor(now / 140) % 2;
       /* 坡道與梯子 */
       g.save(); g.lineCap = 'round'; [0, 1, 2].forEach(f => { const y = 222 - f * 62; g.fillStyle = tint[1]; g.strokeStyle = INK; g.lineWidth = 1.6; g.beginPath(); g.rect(14, y, 304, 7); g.fill(); g.stroke() }); [[312, 160], [18, 98]].forEach(([x, y]) => { line([[x - 7, y], [x - 7, y + 62]], 1.8); line([[x + 7, y], [x + 7, y + 62]], 1.8); for (let k = 1; k < 6; k++) line([[x - 7, y + k * 10], [x + 7, y + k * 10]], 1.4) }); g.restore();
-      for (let i = 0; i <= L; i++) { const [x, y] = spot(i); seg(wheels.includes(i), () => { prop('gear', x, y - 1, .95, -i * .5) }); seg(i === at0 && !(ouch && blink), () => hero(o.hero, x, y + 3 - (air && i === at0 ? 18 : 0), i === at0 && (ouch || air) ? ouch ? 'hurt' : 'jump' : i === L ? 'carry' : WALK[i % F], .62, Math.floor(i / F) % 2)) }
+      for (let i = 0; i <= L; i++) { const [x, y] = spot(i); seg(wheels.includes(i), () => { prop(skin.roll || 'gear', x, y - 1, .95, skin.roll === 'meteor' ? Math.floor(i / F) % 2 ? Math.PI / 2 - .4 : -.4 : -i * .5) }); seg(i === at0 && !(ouch && blink), () => hero(o.hero, x, y + 3 - (air && i === at0 ? 18 : 0), i === at0 && (ouch || air) ? ouch ? 'hurt' : 'jump' : i === L ? 'carry' : WALK[i % F], .62, Math.floor(i / F) % 2)) }
       /* 箭頭指出下一步的方向，走到樓梯口就指向上 */
       if (!over && Math.floor(now / 350) % 2) { const [x, y] = spot(at0), d = dirOf(Math.floor(at0 / F)); seg(true, () => atStair() ? poly([[x + d * 22 - 8, y - 22], [x + d * 22 + 8, y - 22], [x + d * 22, y - 35]]) : poly([[x + d * 20, y - 24], [x + d * 20, y - 8], [x + d * 32, y - 16]])) }
       seg(true, () => beast(o.beast, 333, 78, .56)); seg(true, () => prop('bell', 290, 41, .74, at0 >= L ? Math.sin(now / 90) * .35 : 0)) } };
@@ -295,24 +321,25 @@ function climbGame(o, end) {
 const EYES = { 14: [43, [-3]], 16: [35, [-7, 7]], 17: [32, [-6.4, 6.4]], 18: [30, [-5.2, 5.2]], 19: [46, [-6.4, 6.4]], 20: [43, [-10, 10]], 21: [48, [-6, 6]], 22: [58, [-8.5, 0, 8.5]], 23: [48, [1]], 24: [40, [-5.2, 5.2]], 25: [47, [-4.4, 4.4]], 26: [42, [0]], 27: [59, [-2.6, 2.6]], 15: [20, [-15, -3]], 6: [10, [-5.8, 5.8]], 7: [34, [-5.8, 5.8]], 8: [31, [-6]], 10: [35, [-5.6, 5.6]], 11: [38, [-5.8, 5.8]], 12: [36, [-6.4, 6.4]], 13: [23, [-5.4, 5.4]] };
 function sneakGame(o, end) {
   const N = 7, X = i => 38 + i * 42, beat = o.easy ? 520 : 420, NIGHT = o.easy ? 10 : 9; let me = 0, has = false, got = 0, hp = 3, acc = 0, last = 0, t = 0, mode = 0, left = 6, naps = 0, ouch = 0, over = false, moved = 0; const SNEAK = ['stand', 'tip', 'run2', 'tip2', 'tip', 'run2', 'lunge'];
-  msg('牠睡著才能走。拿右邊的星星搬回左邊，共 3 顆'); label('← 左|A 或 ←', '右 →|D 或 →');
+  msg('牠睡著才能走。拿右邊的星星搬回左邊，共 3 顆星'); label('← 左|A 或 ←', '右 →|D 或 →');
   const done = s => { over = true; setTimeout(() => { if (cur === self) end(got * 2, s) }, 900) };
   const self = { noRepeat: true,
     btn(i) { if (over || ouch > 2) return; if (mode === 2) { hp--; ouch = 6; has = false; me = Math.max(0, me - 2); o.note(110, .3, .12, 'sawtooth'); if (hp <= 0) { msg('心用完了'); return done(`搬回 ${got} 顆星`) } return msg('被發現了！牠睜眼時不要動') }
       me = Math.max(0, Math.min(N - 1, me + (i ? 1 : -1))); moved = 1 - moved; o.note(320, .04, .04, 'square');
-      if (me === N - 1 && !has) { has = true; msg('拿到星星，快搬回左邊'); o.note(880, .1, .07, 'square') } if (me === 0 && has) { has = false; got++; [660, 880].forEach((f, k) => o.note(f, .12, .07, 'square', k * .1)); if (got >= 3) { msg('全部搬回來了！'); return done('搬回 3 顆星') } msg(`搬回 ${got} 顆，再 ${3 - got} 顆`) } },
+      if (me === N - 1 && !has) { has = true; msg('拿到星星，快搬回左邊'); o.note(880, .1, .07, 'square') } if (me === 0 && has) { has = false; got++; [660, 880].forEach((f, k) => o.note(f, .12, .07, 'square', k * .1)); if (got >= 3) { msg('全部搬回來了！'); return done('搬回 3 顆星') } msg(`搬回 ${got} 顆星，還差 ${3 - got} 顆星`) } },
     key(dx) { if (dx) self.btn(dx > 0 ? 1 : 0) }, state: () => ({ me, has, mode, got, over, hp, n: N }),
     frame(now) { if (!last) last = now; acc += Math.min(200, now - last); last = now;
       while (acc > beat / 2) { acc -= beat / 2; t++; if (over) continue; if (ouch) ouch--; if (--left > 0) continue;
         /* 0 睡著 → 1 快醒了 → 2 睜眼；偶爾只是翻身 */
         if (mode === 0) { mode = 1; left = o.easy ? 3 : 2; o.note(520, .08, .06, 'square') } else if (mode === 1) { if (Math.random() < .25) { mode = 0; left = 3 + rnd(4) } else { mode = 2; left = 3 + rnd(3); o.note(900, .15, .08, 'square') } } else { mode = 0; left = 6 + rnd(5); if (++naps >= NIGHT) { msg('天亮了'); done(`天亮前搬回 ${got} 顆星`) } } }
-      clear(); bar(1 - naps / NIGHT); for (let i = 0; i < 3; i++) { heart(304 + i * 20, 12, i < hp); seg(i < got, () => star(22 + i * 20, 15, 8)) } const blink = Math.floor(now / 150) % 2, shake = mode === 1 && blink ? 3 : 0;
+      clear(); bar(1 - naps / NIGHT); for (let i = 0; i < 3; i++) { heart(304 + i * 20, 12, i < hp); seg(i < got, () => good(22 + i * 20, 15, 8)) } const blink = Math.floor(now / 150) % 2, shake = mode === 1 && blink ? 3 : 0;
+      if (skin.fx === 'daynight') { /* 燭龍：閉眼黑夜、睜眼白天 */ g.save(); if (mode === 2) { g.globalAlpha = .75; g.fillStyle = '#fdf0c2'; g.fillRect(0, 26, W, H); g.globalAlpha = 1; g.fillStyle = '#eec76a'; for (let i = 0; i < 10; i++) { const a = i * PI2 / 10; g.beginPath(); g.moveTo(54 + Math.cos(a - .14) * 21, 66 + Math.sin(a - .14) * 21); g.lineTo(54 + Math.cos(a) * 30, 66 + Math.sin(a) * 30); g.lineTo(54 + Math.cos(a + .14) * 21, 66 + Math.sin(a + .14) * 21); g.fill() } g.beginPath(); g.arc(54, 66, 17, 0, PI2); g.fill() } else { g.globalAlpha = mode ? .22 : .42; g.fillStyle = '#4a4f86'; g.fillRect(0, 26, W, H); g.globalAlpha = 1; g.fillStyle = '#f4ecc8'; g.beginPath(); g.arc(54, 66, 16, .9, 5.2); g.quadraticCurveTo(44, 66, 64, 78); g.fill(); [[96, 50], [124, 82], [288, 52], [318, 86], [30, 104]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 1.8, 0, PI2); g.fill() }) } g.restore() }
       /* 牠趴在上方的石台 */
       g.save(); g.fillStyle = tint[1]; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.rect(120, 122, 130, 12); g.fill(); g.stroke(); g.restore();
       seg(true, () => beast(o.beast, 184 + shake, 115, 1.1, { sleep: mode < 2 })); if (mode < 2 && o.beast < 100) seg(true, () => { const [h, xs] = EYES[o.beast] || [33, [-6, 6]], y = 117 - h * 1.2; xs.forEach(x => { rect(184 + shake + x - 5.5, y - 6, 11, 12); g.beginPath(); g.arc(184 + shake + x, y - 1, 3.6, .2, 2.94); g.lineWidth = 2; g.strokeStyle = PAPER; g.shadowColor = 'transparent'; g.stroke() }) });
       const zz = Math.floor(now / 500) % 3; [0, 1, 2].forEach(i => seg(mode === 0 && i <= zz, () => { const x = 232 + i * 17, y = 82 - i * 13, q = 5 + i * 1.6; line([[x - q, y - q], [x + q, y - q], [x - q, y + q], [x + q, y + q]], 2.6) })); if (mode === 1) seg(true, () => bubble(238, 74, '?')); if (mode === 2) { seg(true, () => bubble(238, 74, '!')); g.save(); g.globalAlpha = .16; poly([[172, 84], [196, 84], [340, 214], [20, 214]]); g.restore() }
-      for (let i = 0; i < N; i++) { seg(i === me && !(ouch && blink), () => { hero(o.hero, X(i), 211, i === me && ouch ? 'hurt' : i === me && has ? moved ? 'carry' : 'carry2' : i === me && mode === 2 ? 'tip2' : SNEAK[i], .84, has && i === me) }); if (i === me && has) seg(true, () => star(X(i), 141, 9)) }
-      seg(!has && got < 3, () => { star(334, 196, 10); star(334, 178, 7) }); seg(true, () => prop('chest', 15, 210, .95)); line([[4, 222], [356, 222]], 2) } };
+      for (let i = 0; i < N; i++) { seg(i === me && !(ouch && blink), () => { hero(o.hero, X(i), 211, i === me && ouch ? 'hurt' : i === me && has ? moved ? 'carry' : 'carry2' : i === me && mode === 2 ? 'tip2' : SNEAK[i], .84, has && i === me) }); if (i === me && has) seg(true, () => good(X(i), 141, 10)) }
+      seg(!has && got < 3, () => { good(334, 206, 11); good(338, 188, 8) }); seg(true, () => prop('chest', 15, 210, .95)); line([[4, 222], [356, 222]], 2) } };
   return self;
 }
 const GAMES = { catch: catchGame, drum: drumGame, fixed: fixedGame, moving: duelGame, climb: climbGame, sneak: sneakGame };
@@ -323,9 +350,9 @@ const HELP = {
   fixed: ['找出躲藏處', '找出牠佔住的兩格，每找到一格造成 3 傷害。', ['直接點一格就會丟飛鏢；也可以用十字鍵選格子，再按「丟飛鏢」。牠不會移動。', '沒打中時，格子上的數字是離牠幾格。', '左上角是剩餘飛鏢。']],
   moving: ['隱密躲藏', '怪物隱形了，猜出位置，用飛鏢打牠。', ['先用十字鍵（或直接點畫面）選一個地方，外框就是你選的位置。', '再按「走過去」或「丟飛鏢」，然後換牠行動。只能走到有閃爍箭頭的地方，飛鏢可以丟到任何地方。沒有倒數，慢慢想。', '下方的「腳步聲」提示你離牠多遠；閃爍的腳印是牠剛離開的地方。', '飛鏢命中造成 3 傷害。被牠的飛鏢打中，失去 1 顆心。', '走到同一處會遇到牠，雙方擲骰：你大，牠受 2 傷害；牠大，你失去 1 顆心；平手再擲。', '躲在草叢、樹頂、石燈籠，可以擋住飛鏢。', '左上角是剩餘次數，上方橫條是牠的血。']],
   climb: ['滾輪山道', '一路走到最上面敲鐘。', ['用十字鍵的「左」「右」走路，箭頭會指出方向：第一、三層往右，第二層往左。', '走到樓梯口，按「上」爬到上一層。', '滾輪滾到面前時按「跳」，讓它從腳下過去。', '被撞到會失去 1 顆心，並退後兩步。']],
-  sneak: ['夜半搬星', '把右邊的 3 顆星星搬回左邊，每顆造成 2 傷害。', ['一次搬一顆，按「左」「右」走路。', '出現 Z：牠睡著了，可以走。出現「?」：牠快醒了，準備停下。', '出現「!」：牠睜開眼睛，這時移動會失去 1 顆心。', '上方的橫條是離天亮的時間。']]
+  sneak: ['夜半搬星', '把右邊的 3 顆星星搬回左邊，每個造成 2 傷害。', ['一次搬一個，按「左」「右」走路。', '出現 Z：牠睡著了，可以走。出現「?」：牠快醒了，準備停下。', '出現「!」：牠睜開眼睛，這時移動會失去 1 顆心。', '上方的橫條是離天亮的時間。']]
 };
-const guide = o => { const [n, goal, how] = HELP[o.game], list = [...how], pals = o.game === 'moving' && o.pals || [];
+const guide = o => { skin = o.beast >= 100 && SKIN[o.beast - 100] || {}; const [n, goal, how] = HELP[o.game].map(t => Array.isArray(t) ? t.map(said) : said(t)), list = [...how], pals = o.game === 'moving' && o.pals || [];
   /* 選一位同伴埋伏；預設最強的一位，也可以不派 */
   $('helpP').hidden = !pals.length; if (pals.length) { list.splice(5, 0, '開始後先選一個地方讓同伴埋伏，牠走到那裡就會受傷。'); o.trap = pals[0];
     const draw = () => { $('helpC').replaceChildren(...[...pals, null].map(p => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', o.trap === p); b.innerHTML = p ? `${cardSVG(p.t)}<span>${p.name}<br>${p.power} 傷害</span>` : '<span>不派同伴</span>'; b.onclick = () => { o.trap = p; draw(); }; return b })) }; draw() } $('helpT').textContent = n; $('helpG').textContent = goal; $('helpL').replaceChildren(...list.map(t => { const li = document.createElement('li'); li.textContent = t; return li })) };
@@ -340,5 +367,5 @@ const play = o => new Promise(ok => {
     const me = cur = GAMES[o.game](o, end); $('dev').classList.toggle('dp', !!me.dpad); if (document.activeElement) document.activeElement.blur(); fit(); const loop = () => { if (cur !== me) return; if (!done || me.key) me.frame(performance.now()); requestAnimationFrame(loop) }; requestAnimationFrame(loop) };
   $('bGo').onclick = () => start(false); $('bTry').onclick = () => start(true); intro();
 });
-return { play, stop() { cur = null; document.body.classList.remove('lcd'); if ($('lcd')) $('lcd').hidden = true }, state: () => cur && cur.state() };
+return { play, scene: i => SKIN[i] && SKIN[i].scene, stop() { cur = null; document.body.classList.remove('lcd'); if ($('lcd')) $('lcd').hidden = true }, state: () => cur && cur.state() };
 })();

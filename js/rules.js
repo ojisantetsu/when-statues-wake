@@ -61,24 +61,24 @@
   ];
   /* 青銅異獸：封印著同伴的對手。新增對手時加一行，並把圖放進 img、在 scene.js 的 SHAPES（白煙）與 lcd.js 的 beast（掌機）補上造型 */
   const FOES = [
-    { name: '赤風翼虎', origin: '窮奇', img: 'img/foe-tiger.webp', color: '#e2553c' },
-    { name: '獨足雷牛', origin: '夔',   img: 'img/foe-bull.webp',  color: '#3f8fd0' },
-    { name: '獨足焰鶴', origin: '畢方', img: 'img/foe-crane.webp', color: '#4a5ae0' },
-    { name: '三首笑鴉', origin: '鵸鵌', img: 'img/foe-crow.webp', color: '#9a55d8' },
-    { name: '尖角夜雕', origin: '蠱雕', img: 'img/foe-eagle.webp', color: '#8fa6bb' },
-    { name: '九焰靈狐', origin: '九尾狐', img: 'img/foe-ninetail.webp', color: '#3fc4c4' },
-    { name: '五尾赤豹', origin: '猙', img: 'img/foe-leopard.webp', color: '#e8743a' },
-    { name: '四角魔羊', origin: '土螻', img: 'img/foe-ram.webp', color: '#d9a23a' },
-    { name: '豹紋角犬', origin: '狡', img: 'img/foe-hound.webp', color: '#c2b03c' },
-    { name: '赤足戰猿', origin: '朱厭', img: 'img/foe-ape.webp', color: '#d8455a' },
-    { name: '六足旱蜥', origin: '肥遺', img: 'img/foe-lizard.webp', color: '#d99a3c' },
-    { name: '十身幻魚', origin: '何羅魚', img: 'img/foe-tenfish.webp', color: '#35c79a' },
-    { name: '飛翼洪魚', origin: '蠃魚', img: 'img/foe-wingfish.webp', color: '#35b8cf' },
-    { name: '鳥首玄龜', origin: '旋龜', img: 'img/foe-turtle.webp', color: '#4a86ec' },
-    { name: '晝夜燭蛇', origin: '燭龍', img: 'img/foe-candle.webp', color: '#f0a030' },
-    { name: '雙首黑豚', origin: '并封', img: 'img/foe-boar.webp', color: '#a06cf0' },
-    { name: '無首戰神', origin: '刑天', img: 'img/foe-xingtian.webp', color: '#ff6a3c' },
-    { name: '無面舞獸', origin: '帝江', img: 'img/foe-pouch.webp', color: '#ff5040' }
+    { game: 'moving', name: '赤風翼虎', origin: '窮奇', img: 'img/foe-tiger.webp', color: '#e2553c' },
+    { game: 'drum', name: '獨足雷牛', origin: '夔',   img: 'img/foe-bull.webp',  color: '#3f8fd0' },
+    { game: 'fixed', name: '獨足焰鶴', origin: '畢方', img: 'img/foe-crane.webp', color: '#4a5ae0' },
+    { game: 'drum', name: '三首笑鴉', origin: '鵸鵌', img: 'img/foe-crow.webp', color: '#9a55d8' },
+    { game: 'catch', name: '尖角夜雕', origin: '蠱雕', img: 'img/foe-eagle.webp', color: '#8fa6bb' },
+    { game: 'moving', name: '九焰靈狐', origin: '九尾狐', img: 'img/foe-ninetail.webp', color: '#3fc4c4' },
+    { game: 'catch', name: '五尾赤豹', origin: '猙', img: 'img/foe-leopard.webp', color: '#e8743a' },
+    { game: 'climb', name: '四角魔羊', origin: '土螻', img: 'img/foe-ram.webp', color: '#d9a23a' },
+    { game: 'sneak', name: '豹紋角犬', origin: '狡', img: 'img/foe-hound.webp', color: '#c2b03c' },
+    { game: 'drum', name: '赤足戰猿', origin: '朱厭', img: 'img/foe-ape.webp', color: '#d8455a' },
+    { game: 'fixed', name: '六足旱蜥', origin: '肥遺', img: 'img/foe-lizard.webp', color: '#d99a3c' },
+    { game: 'catch', name: '十身幻魚', origin: '何羅魚', img: 'img/foe-tenfish.webp', color: '#35c79a' },
+    { game: 'climb', name: '飛翼洪魚', origin: '蠃魚', img: 'img/foe-wingfish.webp', color: '#35b8cf' },
+    { game: 'sneak', name: '鳥首玄龜', origin: '旋龜', img: 'img/foe-turtle.webp', color: '#4a86ec' },
+    { game: 'sneak', name: '晝夜燭蛇', origin: '燭龍', img: 'img/foe-candle.webp', color: '#f0a030' },
+    { game: 'climb', name: '雙首黑豚', origin: '并封', img: 'img/foe-boar.webp', color: '#a06cf0' },
+    { game: 'moving', name: '無首戰神', origin: '刑天', img: 'img/foe-xingtian.webp', color: '#ff6a3c' },
+    { game: 'drum', name: '無面舞獸', origin: '帝江', img: 'img/foe-pouch.webp', color: '#ff5040' }
   ];
   /* 橘色星星格抽的卡。item: true 會放進背包，輪到自己時再用；其餘立即生效 */
   const CARDS = [

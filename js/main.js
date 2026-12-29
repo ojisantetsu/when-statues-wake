@@ -87,7 +87,7 @@ const GAME_TEXT = { catch: '接東西：看弧線判斷落點，左右移動，�
 async function fight(me, ok, id) {
   const p = ps[me], cell = p.pos, m = R.monsterAt(ms, cell), t = m.t, b = R.BEASTS[t], foe = R.FOES[m.f], who = NAMES[p.k], ai = p.type === 'ai';
   const hp = v => $('fHp').innerHTML = [...Array(b.hp)].map((_, i) => `<i class="${i < v ? 'f' : ''}"></i>`).join('');
-  $('fArt').className = ''; $('fArt').innerHTML = foeSVG(foe); $('fName').textContent = foe.name; $('fSeal').innerHTML = `${marked(p, t)}<span>牠奪走了<br>${b.name}的星火<br>${'★'.repeat(b.stars)}</span>`; $('fSeal').hidden = false; hp(m.hp); $('fInfo').textContent = ai ? `血量 ${m.hp}` : GAME_TEXT[b.game]; 
+  $('fArt').className = ''; $('fArt').innerHTML = foeSVG(foe); $('fName').textContent = foe.name; $('fSeal').innerHTML = `${marked(p, t)}<span>牠奪走了<br>${b.name}的星火<br>${'★'.repeat(b.stars)}</span>`; $('fSeal').hidden = false; hp(m.hp); $('fInfo').textContent = ai ? `血量 ${m.hp}` : LCD.scene(m.f) || GAME_TEXT[foe.game]; 
   /* 白煙 → 白幕 → 中央大卡片 → 戰鬥。白幕落下後就停畫 3D */
   say(`${who}踩到了異獸的腳印…`); [220, 262, 330].forEach((f, i) => note(f, .4, .05, 'sine', i * .22)); await ok(S.smoke(cell, m.f, (ai ? 1000 : 1400) * PACE[pace][1]));
   $('veil').className = 'on'; await ok(show(veilMs())); S.smokeOff(); S.pause(true); $('fight').className = 'reveal'; $('fight').hidden = false; document.body.classList.add('playing'); $('veil').className = ''; sfx.card();
@@ -102,7 +102,7 @@ async function fight(me, ok, id) {
     if (c) skill = R.die();
     else {
       const pals = [...new Set(p.cards)].sort((x, y) => R.BEASTS[y].stars - R.BEASTS[x].stars).map(t => ({ t, name: R.BEASTS[t].name, power: R.BEASTS[t].stars + 1 }));
-      say('掌機挑戰中'); hush(b.game); skill = await ok(LCD.play({ game: b.game, place: placeOf(p.pos), hero: p.k, beast: 100 + m.f, easy, trap: null, pals, note })); byLcd = true; Music.duck(1);
+      say('掌機挑戰中'); hush(foe.game); skill = await ok(LCD.play({ game: foe.game, place: placeOf(p.pos), hero: p.k, beast: 100 + m.f, easy, trap: null, pals, note })); byLcd = true; Music.duck(1);
     }
   }
   const d = R.die(); sfx.dice(); let sum = skill + d; const need = m.hp - sum;
@@ -127,7 +127,7 @@ async function fight(me, ok, id) {
 
 /* 霧中試煉：沒有異獸的腳印格，只玩一次掌機 */
 async function trial(me, ok, id, first) {
-  const p = ps[me], who = NAMES[p.k], ai = p.type === 'ai', t = R.MAP.beasts[Math.floor(Math.random() * R.MAP.beasts.length)], game = Object.keys(GAME_TEXT)[Math.floor(Math.random() * 6)]; let skill;
+  const p = ps[me], who = NAMES[p.k], ai = p.type === 'ai', t = R.MAP.beasts[Math.floor(Math.random() * R.MAP.beasts.length)], kinds = Object.keys(GAME_TEXT), rare = kinds.filter(k => !R.MAP.foes.some(f => R.FOES[f].game === k)), from = rare.length && Math.random() < .6 ? rare : kinds, game = from[Math.floor(Math.random() * from.length)]; let skill; // 這張地圖的異獸不會用到的玩法，在試煉裡較常出現
   say(first ? '異獸出門了，只留下一團霧…' : `${who}走進霧中試煉`); note(330, .4, .05, 'sine'); await ok(S.smoke(p.pos, -1, 700)); S.smokeOff(); if (first) { await ok(show(700)); say(`${who}走進霧中試煉`) }
   if (ai) { await ok(S.wait(400)); skill = R.aiChallenge() }
   else if (await ok(ask([{ t: '開始試煉', s: '3 分以上得 1 星', main: 1 }, { t: '改擲骰子', s: '擲出 3 以上得 1 星' }], id))) { skill = R.die(); sfx.dice(); await ok(S.roll([skill])); await ok(S.wait(600)); S.hideDice() }
