@@ -47,10 +47,16 @@ window.hidSVG = (i, open = true) => {
 };
 window.Hidden = {
   list: HIDDEN,
-  /* 檢查並收下這位玩家新達成的隱藏卡，回傳編號；收下一張可能連帶達成下一張 */
+  CAP: 2, // 每人每局最多登場幾張；「初曦鐘靈」不受限
+  /* 檢查這位玩家新達成的隱藏卡，回傳這次登場的編號（已收進圖鑑），p.hid 記這一局登場幾張。
+     超過上限的先排隊。局中只登場剛達成的；終局把剩下的名額給排隊的卡，跟這張地圖有關的優先 */
   claim(p, c) {
-    const who = p.name || '', got = [], x = { ...c, has: k => Dex.has(who, k) };
-    for (let again = true; again;) { again = false; x.b = Dex.count(who, 'b'); x.f = Dex.count(who, 'f'); HIDDEN.forEach((h, i) => { if (!x.has('h' + i) && h.ok({ bells: 0, fell: 0, used: 0, lcd: 0, pals: 0, ...p }, x)) { Dex.add(who, 'h' + i); got.push(i); again = true } }) }
+    const who = p.name || '', x = { ...c, has: k => Dex.has(who, k), b: Dex.count(who, 'b'), f: Dex.count(who, 'f') }, me = { bells: 0, fell: 0, used: 0, lcd: 0, pals: 0, ...p }, first = l => [...l.filter(i => HIDDEN[i].m === c.map), ...l.filter(i => HIDDEN[i].m !== c.map)];
+    const old = Dex.wait(who).filter(i => !x.has('h' + i)), fresh = HIDDEN.map((h, i) => i).filter(i => !HIDDEN[i].final && !x.has('h' + i) && !old.includes(i) && HIDDEN[i].ok(me, x));
+    const line = c.end ? first([...fresh, ...old]) : first(fresh), got = line.slice(0, Math.max(0, this.CAP - (p.hid || 0)));
+    p.hid = (p.hid || 0) + got.length; got.forEach(i => Dex.add(who, 'h' + i));
+    if (fresh.length || old.length) Dex.setWait(who, [...old, ...fresh].filter(i => !got.includes(i)));
+    HIDDEN.forEach((h, i) => { if (h.final && !x.has('h' + i) && h.ok(me, x)) { Dex.add(who, 'h' + i); got.push(i) } });
     return got;
   }
 };

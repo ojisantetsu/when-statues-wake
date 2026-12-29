@@ -199,13 +199,14 @@ async function finale(w, ok, id) {
 /* ---------- 隱藏卡登場：真人玩家達成條件時，在回合結束或終局亮相 ---------- */
 async function reveal(p, ok, id, end = {}) {
   if (p.type !== 'human') return;
-  const got = Hidden.claim(p, { map: mapId, easy, long: total === R.MAP.rounds[1], ...end });
+  const got = Hidden.claim(p, { map: mapId, easy, long: total === R.MAP.rounds[1], ...end }); if (end.end) saveEnd(); // 記下這局已登場幾張
   for (const [k, i] of got.entries()) {
     const h = Hidden.list[i], left = got.length - k - 1; $('acts').replaceChildren(); say(h.final ? '鐘裡傳來腳步聲…' : `有什麼醒來了…`);
     $('unlock').className = h.final ? 'final' : ''; $('uHead').textContent = h.final ? '最後的鐘聲' : h.foe ? '隱藏異獸現身！' : '隱藏同伴現身！'; $('uCard').innerHTML = hidSVG(i); $('uText').textContent = h.story || `達成：${h.hint}`; $('unlock').hidden = false;
     if (h.final) { Music.duck(.2, .3); sfx.bell(); S.party(); await ok(show(1600)) } else { sfx.card(); await ok(show(400)); sfx.up() }
     say(`${NAMES[p.k]}得到隱藏卡「${h.n}」`); await ok(ask([{ t: left ? `收進圖鑑，還有 ${left} 張` : '收進圖鑑', main: 1 }], id)); $('unlock').hidden = true; if (h.final) Music.duck(1, 1.5);
   }
+  if (end.end && Dex.wait(p.name || '').length) { say(`鐘樓裡還有動靜，${NAMES[p.k]}下一局再來看看！`); await ok(ask([{ t: '好', main: 1 }], id)) }
 }
 
 /* ---------- 一個回合 ---------- */
@@ -374,7 +375,7 @@ const drawDex = () => {
   const list = [...new Map([...ps.filter(p => p.type === 'human').map(p => p.name || ''), ...names.filter((n, i) => seats[i] === 'human'), ...Dex.names(), dexWho].map(n => [Dex.id(n), n])).values()];
   $('aWho').hidden = list.length < 2; $('aWho').replaceChildren(...list.map(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n || '未取名'; b.setAttribute('aria-pressed', Dex.id(n) === Dex.id(dexWho)); b.onclick = () => { dexWho = n; drawDex() }; return b }));
   $('aSum').textContent = `${dexWho || '未取名'}：同伴 ${Dex.count(dexWho, 'b')} / 24，異獸 ${Dex.count(dexWho, 'f')} / 18，隱藏 ${Dex.count(dexWho, 'h')} / 36`;
-  const hid = m => Hidden.list.map((h, i) => (h.m || '') === m && !h.final ? fig(has('h' + i), 'h', i, hidSVG(i, has('h' + i)), has('h' + i) ? '已解鎖' : h.hint) : '').join(''), last = Hidden.list.length - 1;
+  const hid = m => Hidden.list.map((h, i) => (h.m || '') === m && !h.final ? fig(has('h' + i), 'h', i, hidSVG(i, has('h' + i)), has('h' + i) ? '已解鎖' : Dex.wait(dexWho).includes(i) ? '已達成，下一局結束時登場' : h.hint) : '').join(''), last = Hidden.list.length - 1;
   $('aMaps').innerHTML = Object.entries(R.MAPS).map(([mid, M]) => `<h3>${M.name}<span>${cnt(M)} / ${M.beasts.length + M.foes.length}</span></h3><div class="dex">${M.beasts.map(t => fig(has('b' + t), 'b', t, cardSVG(t), has('b' + t) ? '已喚醒' : '尚未喚醒')).join('')}${M.foes.map(f => fig(has('f' + f), 'f', f, foeSVG(R.FOES[f]), has('f' + f) ? '已打倒' : '尚未打倒')).join('')}${hid(mid)}</div>`).join('') + `<h3>鐘樓的秘密</h3><div class="dex">${hid('')}</div><h3>終章</h3><div class="dex last">${fig(has('h' + last), 'h', last, hidSVG(last, has('h' + last)), has('h' + last) ? Hidden.list[last].story : Hidden.list[last].hint)}</div>`;
   $('aBox').hidden = !dexWho; $('aTip').textContent = dexWho ? `輸入這組密碼，就會用「${dexWho}」的名字和收藏繼續玩。收集到新卡片，密碼會跟著變。` : '在選單幫棋子取名字，就會有專屬的通關密碼。';
   $('aCode').textContent = dexWho ? Dex.code(dexWho) : ''; $('aMsg').textContent = '';
