@@ -83,7 +83,7 @@ $('pace').onclick = e => e.target.dataset.v && setPace(e.target.dataset.v); $('b
 /* 棋子在哪一區，掌機就用哪個淡彩背景 */
 const placeOf = c => R.MAP.zones[R.zoneOf(c)][2];
 /* ---------- 異獸對戰 ---------- */
-const GAME_TEXT = { catch: '接東西：左右移動，接住星星、避開炸彈。', drum: '打鼓：跟著節奏敲左鼓和右鼓。', fixed: '找出躲藏處：牠佔兩格不會動，用飛鏢和距離提示找出來。', moving: '隱密躲藏：牠隱形了。靠腳步聲和腳印猜位置，用飛鏢打牠，或讓同伴埋伏。', climb: '滾輪山道：一路前進到最上面敲鐘，滾輪來了就跳過去。', sneak: '夜半搬星：趁牠睡著，把右邊的星星搬回左邊。牠睜眼時不要動。' };
+const GAME_TEXT = { catch: '接東西：左右移動，接住星星、避開炸彈。', drum: '打鼓：跟著節奏敲左鼓和右鼓。', fixed: '找出躲藏處：牠佔兩格不會動，用飛鏢和距離提示找出來。', moving: '隱密躲藏：牠隱形了。靠腳步聲和腳印猜位置，用飛鏢打牠，或讓同伴埋伏。', climb: '滾輪山道：左右走、爬樓梯，到最上面敲鐘，滾輪來了就跳過去。', sneak: '夜半搬星：趁牠睡著，把右邊的星星搬回左邊。牠睜眼時不要動。' };
 async function fight(me, ok, id) {
   const p = ps[me], cell = p.pos, m = R.monsterAt(ms, cell), t = m.t, b = R.BEASTS[t], foe = R.FOES[m.f], who = NAMES[p.k], ai = p.type === 'ai';
   const hp = v => $('fHp').innerHTML = [...Array(b.hp)].map((_, i) => `<i class="${i < v ? 'f' : ''}"></i>`).join('');

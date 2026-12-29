@@ -301,12 +301,19 @@ function duelGame(o, end) {
 function climbGame(o, end) {
   const F = 6, L = F * 3 - 1, spot = i => { const f = Math.floor(i / F), c = i % F; return [f % 2 ? 290 - c * 50 : 40 + c * 50, 212 - f * 62] }, beat = o.easy ? 400 : 300;
   let at0 = 0, hp = 3, acc = 0, last = 0, t = 0, air = 0, over = false, ouch = 0, best = 0, wheels = [], next = 2;
-  msg('一直前進到最上面敲鐘，滾輪來了就跳'); label('前進|D 或 →', '跳|空白鍵 或 W');
+  label('', '跳|空白鍵');
+  /* 第一、三層往右走，第二層往左走；走到底按「上」爬樓梯 */
+  const dirOf = f => f % 2 ? -1 : 1, atStair = () => at0 % F === F - 1 && at0 < L, guide = () => { const f = Math.floor(at0 / F); return atStair() ? '按「上」爬樓梯' : `第 ${f + 1} 層，往${dirOf(f) > 0 ? '右' : '左'}走${f === 2 ? '去敲鐘' : ''}` };
+  msg(`${guide()}，滾輪來了就跳`);
   const done = (d, s) => { over = true; setTimeout(() => { if (cur === self) end(d, s) }, 900) };
   const crash = () => { if (over || air || ouch) return; const w = wheels.findIndex(w => w === at0); if (w < 0) return; wheels.splice(w, 1); hp--; ouch = 5; at0 = Math.max(0, at0 - 2); o.note(110, .3, .12, 'sawtooth'); if (hp <= 0) { msg('心用完了'); done(Math.min(3, Math.floor(best / L * 4)), `走到第 ${Math.floor(best / F) + 1} 層`) } else msg('被滾輪撞到，退後兩步') };
   const self = { noRepeat: true,
-    btn(i) { if (over || air) return; if (i === 1) { air = 4; return o.note(620, .1, .06, 'square') } if (ouch > 3) return; at0++; best = Math.max(best, at0); o.note(420 + at0 * 18, .05, .05, 'square'); crash(); if (at0 >= L && !over) { [784, 988, 1175].forEach((f, k) => o.note(f, .3, .08, 'square', k * .12)); msg('敲到鐘了！'); done(3 + hp, `剩 ${hp} 顆心登頂`) } },
-    key(dx, dy) { self.btn(dx > 0 ? 0 : 1) }, state: () => ({ at: at0, wheels, air, over, hp }),
+    dpad: true, btn(i) { if (over || air || i !== 1) return; air = 4; o.note(620, .1, .06, 'square') },
+    key(dx, dy) { if (over || air || ouch > 3) return; const f = Math.floor(at0 / F), c = at0 % F, d = dirOf(f); let n = at0;
+      if (dy < 0) { if (!atStair()) return msg(`這裡沒有樓梯。${guide()}`); n++ } else if (dy > 0) { if (c || !f) return; n-- }
+      else if (dx === d) { if (atStair()) return msg(guide()); n++ } else { if (!c) return msg(guide()); n-- }
+      if (n > L) return; at0 = n; best = Math.max(best, at0); o.note(420 + at0 * 18, .05, .05, 'square'); msg(guide()); crash();
+      if (at0 >= L && !over) { [784, 988, 1175].forEach((f, k) => o.note(f, .3, .08, 'square', k * .12)); msg('敲到鐘了！'); done(3 + hp, `剩 ${hp} 顆心登頂`) } }, state: () => ({ at: at0, wheels, air, over, hp }),
     frame(now) { if (!last) last = now; acc += Math.min(200, now - last); last = now;
       while (acc > beat / 2) { acc -= beat / 2; t++; if (over) continue; if (ouch) ouch--; if (air) air--; if (t % 2) { crash(); continue }
         wheels = wheels.map(w => w - 1).filter(w => w >= 0); if (--next <= 0) { wheels.push(L - 1); next = (o.easy ? 5 : 4) + rnd(3); o.note(200, .06, .05, 'square') } crash() }
@@ -314,6 +321,8 @@ function climbGame(o, end) {
       /* 坡道與梯子 */
       g.save(); g.lineCap = 'round'; [0, 1, 2].forEach(f => { const y = 222 - f * 62; g.fillStyle = tint[1]; g.strokeStyle = INK; g.lineWidth = 1.6; g.beginPath(); g.rect(14, y, 304, 7); g.fill(); g.stroke() }); [[312, 160], [18, 98]].forEach(([x, y]) => { line([[x - 7, y], [x - 7, y + 62]], 1.8); line([[x + 7, y], [x + 7, y + 62]], 1.8); for (let k = 1; k < 6; k++) line([[x - 7, y + k * 10], [x + 7, y + k * 10]], 1.4) }); g.restore();
       for (let i = 0; i <= L; i++) { const [x, y] = spot(i); seg(wheels.includes(i), () => { circ(x, y + 1, 9); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + i; circ(x + Math.cos(a) * 9, y + 1 + Math.sin(a) * 9, 2.6) } circ(x, y + 1, 3.4, PAPER) }); seg(i === at0 && !(ouch && blink), () => hero(o.hero, x, y + 4 - (air && i === at0 ? 20 : 0), air ? [1, 1] : i % 2 ? [2, 0] : [0, 2], .6)) }
+      /* 箭頭指出下一步的方向，走到樓梯口就指向上 */
+      if (!over && Math.floor(now / 350) % 2) { const [x, y] = spot(at0), d = dirOf(Math.floor(at0 / F)); seg(true, () => atStair() ? poly([[x + d * 22 - 8, y - 22], [x + d * 22 + 8, y - 22], [x + d * 22, y - 35]]) : poly([[x + d * 20, y - 24], [x + d * 20, y - 8], [x + d * 32, y - 16]])) }
       seg(true, () => beast(o.beast, 336, 74, .56)); seg(true, () => { poly([[284, 28], [296, 28], [300, 44], [280, 44]]); circ(290, 47, 3); line([[272, 26], [308, 26]], 2.4) }) } };
   return self;
 }
@@ -349,7 +358,7 @@ const HELP = {
   drum: ['打鼓', '跟著節奏敲鼓，打準越多，傷害越高。', ['圓點從上面落下，有左右兩排。', '圓點碰到橫線時，按同一邊的鼓。', '沒打準不會扣心。']],
   fixed: ['找出躲藏處', '找出牠佔住的兩格，每找到一格造成 3 傷害。', ['直接點一格就會丟飛鏢；也可以用十字鍵選格子，再按「丟飛鏢」。牠不會移動。', '沒打中時，格子上的數字是離牠幾格。', '左上角是剩餘飛鏢。']],
   moving: ['隱密躲藏', '怪物隱形了，猜出位置，用飛鏢打牠。', ['先用十字鍵（或直接點畫面）選一個地方，外框就是你選的位置。', '再按「走過去」或「丟飛鏢」，然後換牠行動。只能走到有閃爍箭頭的地方，飛鏢可以丟到任何地方。沒有倒數，慢慢想。', '下方的「腳步聲」提示你離牠多遠；閃爍的腳印是牠剛離開的地方。', '飛鏢命中造成 3 傷害。被牠的飛鏢打中，失去 1 顆心。', '走到同一處會遇到牠，雙方擲骰：你大，牠受 2 傷害；牠大，你失去 1 顆心；平手再擲。', '躲在草叢、樹頂、石燈籠，可以擋住飛鏢。', '左上角是剩餘次數，上方橫條是牠的血。']],
-  climb: ['滾輪山道', '一路走到最上面敲鐘。', ['按「前進」走一步。', '滾輪滾到面前時按「跳」，讓它從腳下過去。', '被撞到會失去 1 顆心，並退後兩步。']],
+  climb: ['滾輪山道', '一路走到最上面敲鐘。', ['用十字鍵的「左」「右」走路，箭頭會指出方向：第一、三層往右，第二層往左。', '走到樓梯口，按「上」爬到上一層。', '滾輪滾到面前時按「跳」，讓它從腳下過去。', '被撞到會失去 1 顆心，並退後兩步。']],
   sneak: ['夜半搬星', '把右邊的 3 顆星星搬回左邊，每顆造成 2 傷害。', ['一次搬一顆，按「左」「右」走路。', '出現 Z：牠睡著了，可以走。出現「?」：牠快醒了，準備停下。', '出現「!」：牠睜開眼睛，這時移動會失去 1 顆心。', '上方的橫條是離天亮的時間。']]
 };
 const guide = o => { const [n, goal, how] = HELP[o.game], list = [...how], pals = o.game === 'moving' && o.pals || [];
