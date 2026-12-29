@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>石像醒來的時候</title>
+<meta name="claude:search" content="A playable 3D dice board game for 2 to 4 players on one device, with computer players. Chibi alchemists choose between five floating islands, a large mountain (meadow, ice field, town, dollhouse tower) and the deep sea (coral reef, kelp forest with a shipwreck, seabed town, glowing trench) and outer space (four small planets: mushroom, ice ring, lava, clockwork), ride shortcuts, slide back and fight bronze beasts in short LCD handheld mini-games: catching, drumming, searching, shuriken duels, wheel jumping and sneaking. Beating a beast awakens the marble companion it sealed, a watercolour card worth stars. Most stars at twelve wins.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="cv" aria-label="立體棋盤，可拖曳旋轉視角"></canvas>
+  <ol id="players" aria-label="玩家狀態"></ol>
+  <div id="tools">
+    <button id="bView" type="button" aria-pressed="false">看全圖</button>
+    <button id="bCards" type="button">圖鑑</button>
+    <button id="bSound" type="button">聲音全開</button>
+    <button id="bSave" type="button" aria-pressed="false">省電關</button>
+    <button id="bMenu" type="button">選單</button>
+  </div>
+  <p id="round"></p>
+  <div id="card" role="dialog" aria-labelledby="cT" hidden><b id="cM"></b><h2 id="cT"></h2><p id="cP"></p><small id="cS"></small></div>
+  <div id="bell" role="dialog" aria-labelledby="bHead" hidden><h2 id="bHead">鐘聲響起！</h2><p id="bWho"></p><div id="bPals"></div><ul id="bRows"></ul><strong id="bSum"></strong><p id="bNext"></p></div>
+  <section id="final" role="dialog" aria-labelledby="eHead" hidden><div><h2 id="eHead">十二點，鐘聲響了</h2><div id="ePod"></div><p id="eWhy"></p><ol id="eList"></ol><p id="eWoke"></p><div id="eCards"></div></div></section>
+  <div id="unlock" role="dialog" aria-labelledby="uHead" hidden><h2 id="uHead"></h2><div id="uCard"></div><p id="uText"></p></div>
+  <section id="menu">
+    <div>
+      <h1>石像醒來的時候</h1>
+      <p>鐘停了，石像沉沉睡去，青銅異獸奪走了他們的星火。<br>打倒異獸、喚醒石像，帶他們回去，讓鐘再次響起。</p>
+      <div id="seats"></div>
+      <div id="maps" role="group" aria-label="地圖"></div>
+      <div id="opts">
+      <div class="opt"><span>長度</span><div class="seg" id="len" role="group" aria-label="遊戲長度"></div></div>
+      <div class="opt"><span>掌機難度</span><div class="seg" id="diff" role="group" aria-label="掌機難度"><button type="button" data-v="1">輕鬆</button><button type="button" data-v="0">標準</button></div></div>
+      <div class="opt"><span>演出速度</span><div class="seg" id="pace" role="group" aria-label="演出速度"><button type="button" data-v="slow">慢慢欣賞</button><button type="button" data-v="std">標準</button><button type="button" data-v="fast">快</button></div></div>
+      <div class="opt"><span>聲音</span><div class="seg" id="snd" role="group" aria-label="聲音"><button type="button" data-v="all">全開</button><button type="button" data-v="fx">只有音效</button><button type="button" data-v="off">靜音</button></div></div>
+      </div>
+      <p id="warn" role="status"></p>
+      <div class="row"><button id="bStart" class="main" type="button">開始遊戲</button><button id="bResume" type="button" hidden>繼續上一局</button></div>
+      <div id="more"><button id="bDex" type="button">圖鑑</button><button id="bCode" type="button">輸入通關密碼</button></div>
+      <details><summary>玩法（1 分鐘看完）</summary>
+        <ul>
+          <li><b>目標：</b>星星就是石像的星火。最後一輪結束時，星星最多的人獲勝。</li>
+          <li><b>決定順序：</b>開局每人擲一顆骰子，點數高的先走；同點再擲一次。</li>
+          <li><b>擲兩顆骰子：</b>兩顆都走，或走一顆、把另一顆存成能量（最多 6 點）。</li>
+          <li><b>紫色腳印：</b>可能是異獸，也可能是霧中試煉，擲骰後的選項會寫明。</li>
+          <li><b>異獸：</b>玩掌機挑戰造成傷害，再擲一顆骰子，1 點能量可多打 1 點。打倒就奪回星火、喚醒石像同伴，得 1～3 顆星；沒打倒退 2 格，傷勢會保留。誰打倒就歸誰，電腦也會搶；每位同伴一局只出現一次。</li>
+          <li><b>霧中試煉：</b>掌機表現 3 分以上得 1 顆星，沒過得 1 點能量。</li>
+          <li><b>藍色氣旋（海裡是洋流、太空是傳送門）：</b>捷徑，直接送到前面。</li>
+          <li><b>白邊黑洞（海裡是漩渦、太空是紫色黑洞）：</b>付 2 點能量抓住邊緣，或退到後面換 2 點能量。</li>
+          <li><b>金色齒輪：</b>得 2 點能量。<b>橘色星星：</b>抽命運卡。有些立即生效，有些是道具，放進背包（最多 2 個）。</li>
+          <li><b>道具：</b>輪到你時按「使用道具」，幸運星則在擲完後使用。每回合限用一個。</li>
+          <li><b>撞到對手：</b>對方退 2 格。</li>
+          <li><b>敲鐘：</b>得 2 顆星，這趟帶回家的每位同伴再加 1 顆，全場第一個敲鐘的人再加 1 顆，然後回到起點再跑一趟。敲鐘是得分，不是結束，先到的人不一定獲勝。</li>
+          <li><b>大地高塔、深海沉鐘、星海鐘塔：</b>第一次走進新的區域，各得 1 顆星。</li>
+          <li><b>每輪補給：</b>星星唯一最少的人得 1 點能量。</li>
+          <li><b>結束：</b>最後一輪走完，比星星；同分比能量，再比位置。</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+  <p id="loading" role="status" hidden></p>
+  <div id="veil"></div>
+  <section id="fight" hidden><button id="bPace" type="button"></button><div id="fArt"></div><div id="fTxt"><h2 id="fName"></h2><div id="fHp"></div><p id="fInfo"></p><div id="fSeal"></div></div></section>
+  <section id="lcd" aria-label="學徒掌上機" hidden><div id="dev"><p id="devName">學徒掌上機</p><div id="scr"><canvas id="lcdCv"></canvas></div><p id="lcdMsg" role="status"></p><div id="pad"><button id="lcdL" type="button"></button><button id="lcdR" type="button"></button></div></div><div id="help"><h2 id="helpT"></h2><p id="helpG"></p><section id="helpP" hidden><h3>選一位同伴埋伏</h3><div id="helpC"></div></section><ul id="helpL"></ul><div><button id="bGo" type="button">開始</button><button id="bTry" type="button">先練習</button></div></div></section>
+  <section id="album" role="dialog" aria-label="圖鑑" hidden><div><h2>圖鑑</h2><div id="aWho" class="seg" role="group" aria-label="選擇玩家"></div><p id="aSum"></p>
+    <div id="aPass"><h3>通關密碼</h3><div id="aBox"><output id="aCode"></output><button id="aCopy" type="button">複製</button></div><p id="aTip"></p><p id="aMsg" role="status"></p></div>
+    <div id="aMaps"></div><button id="aClose" class="main" type="button">關閉</button></div></section>
+  <section id="code" role="dialog" aria-labelledby="cHead" hidden><form id="cForm"><h2 id="cHead">輸入通關密碼</h2>
+    <label>通關密碼<input id="cCode" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <p id="cMsg" role="status"></p><div class="two"><button id="cClose" type="button">取消</button><button id="cGo" class="main" type="submit">繼續玩</button></div></form></section>
+  <button id="aBig" type="button" aria-label="關閉大圖" hidden></button>
+  <p id="fail" hidden>這台裝置無法顯示 3D 畫面，請改用較新的 Chrome、Safari 或 Edge 開啟。</p>
+</main>
+<section id="dock"><p id="msg" role="status">準備出發</p><div id="acts"></div></section>
+<script src="vendor/three.min.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/lcd.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/land.js"></script>
+<script src="js/sea.js"></script>
+<script src="js/space.js"></script>
+<script src="js/music.js"></script>
+<script src="js/dex.js"></script>
+<script src="js/hidden.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
