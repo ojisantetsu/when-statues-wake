@@ -16,7 +16,7 @@ const sfx = {
   up: () => [392, 494, 587, 784].forEach((f, i) => note(f, .3, .07, 'sine', i * .13)), card: () => [660, 880].forEach((f, i) => note(f, .18, .06, 'sine', i * .09)),
   bump: () => note(150, .25, .12, 'square'), bell: () => [0, .75, 1.5].forEach(t => [523, 1046, 1410, 2093].forEach((f, i) => note(f, 1.8, .09 / (i + 1), 'sine', t)))
 };
-addEventListener('pointerdown', () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); Music.init(ac) } catch {} });
+const wake = () => { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); Music.init(ac) } catch {} }; addEventListener('pointerdown', wake);
 
 /* ---------- 介面 ---------- */
 const say = t => $('msg').textContent = t;
@@ -361,12 +361,13 @@ $('bStart').onclick = () => {
 addEventListener('keydown', e => { if (e.key === 'Escape' && stopEsc) { e.preventDefault(); stopEsc() } });
 $('bResume').onclick = () => game(true); $('bMenu').onclick = pauseGame;
 $('bView').onclick = () => { S.overview(!S.isOver()); view() };
-/* 聲音三段：全開、只有音效、靜音（記在這台裝置） */
+/* 聲音三段：全開、只有音效、靜音 */
 const SND = { all: '聲音全開', fx: '只有音效', off: '靜音' };
-const setSnd = v => { if (!SND[v]) v = 'all'; sound = v !== 'off'; Music.enable(v === 'all'); $('bSound').textContent = SND[v]; $('bSound').dataset.v = v; $('snd').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); try { localStorage.setItem('clocktower-sound', v) } catch {} };
-$('bSound').onclick = () => { const k = Object.keys(SND); setSnd(k[(k.indexOf($('bSound').dataset.v) + 1) % 3]) };
-$('snd').onclick = e => { const v = e.target.dataset.v; if (v) setSnd(v) };
-let savedSnd; try { savedSnd = localStorage.getItem('clocktower-sound') } catch {} setSnd(savedSnd);
+const setSnd = v => { sound = v !== 'off'; Music.enable(v === 'all'); $('bSound').textContent = SND[v]; $('bSound').dataset.v = v; $('snd').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)) };
+const tapSnd = v => { wake(); setSnd(v); if (v !== 'off') sfx.card() }; // 選了就響一聲，知道聲音已經開了
+$('bSound').onclick = () => { const k = Object.keys(SND); tapSnd(k[(k.indexOf($('bSound').dataset.v) + 1) % 3]) };
+$('snd').onclick = e => { const v = e.target.dataset.v; if (v) tapSnd(v) };
+setSnd('off'); // 瀏覽器不准網頁自動出聲，所以每次打開都從靜音開始，畫面才和實際一致
 /* 圖鑑：每個名字一份，依地圖分組；沒收集到的顯示灰色 */
 let dexWho = '';
 const drawDex = () => {
