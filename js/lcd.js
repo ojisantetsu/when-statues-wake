@@ -17,17 +17,8 @@ const D = [0x3f, 6, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 7, 0x7f, 0x6f];
 const digit = (x, y, n, s = 1) => [[2, 0, 8, 3], [10, 2, 3, 8], [10, 13, 3, 8], [2, 20, 8, 3], [-1, 13, 3, 8], [-1, 2, 3, 8], [2, 10, 8, 3]].forEach(([a, b, w, h], i) => seg(n !== null && D[n] >> i & 1, () => rect(x + a * s, y + b * s, w * s, h * s)));
 const num = (x, y, n, s = 1) => { digit(x, y, n > 9 ? Math.floor(n / 10) % 10 : null, s); digit(x + 17 * s, y, n % 10, s) };
 
-/* ---------- 角色剪影：和棋盤上的四位學徒同一造型。pose：[左手, 右手] 0 垂下 1 舉起 2 側伸 ---------- */
-const face = (y, d, r) => { [-d, d].forEach(x => { circ(x, y, r); circ(x + r * .35, y - r * .4, r * .38, PAPER); g.globalAlpha *= .45; circ(x * 1.75, y + r * 1.7, r * .85); g.globalAlpha /= .45 }); g.beginPath(); g.arc(0, y + r * 1.1, r * .9, .3, 2.84); g.lineWidth = 1.5; g.lineCap = 'round'; g.strokeStyle = INK; g.stroke() };
-const hero = (k, x, y, pose = [0, 0], s = 1) => at(x, y, s, () => {
-  poly([[-6, -16], [6, -16], [12, 1], [-12, 1]]); circ(-5, 4, 4); circ(5, 4, 4);
-  pose.forEach((p, i) => { const d = i ? 1 : -1, h = p === 1 ? [d * 18, -27] : p === 2 ? [d * 18, -13] : [d * 13, -4]; line([[d * 6, -13], h], 4); circ(h[0], h[1], 3.2) });
-  circ(0, -29, 16); circ(0, -27, 13, PAPER); face(-26, 5.2, 2.5);
-  if (k === 0) { g.beginPath(); g.ellipse(0, -37, 23, 4.5, 0, 0, PI2); fill(); poly([[-13, -38], [13, -38], [7, -52], [9, -64], [-3, -54]]); rect(-12, -43, 24, 2.4, PAPER) }
-  if (k === 1) { g.beginPath(); g.arc(0, -31, 17, Math.PI, 0); fill(); [-6.5, 6.5].forEach(x => { circ(x, -37, 6, PAPER); circ(x, -37, 3.6); circ(x + 1.2, -38.4, 1.2, PAPER) }) }
-  if (k === 2) { g.beginPath(); g.ellipse(0, -34, 25, 19, 0, Math.PI, 0); fill(); [[-13, -40, 3], [0, -46, 4], [13, -40, 3]].forEach(([x, y, q]) => circ(x, y, q, PAPER)) }
-  if (k === 3) { g.beginPath(); g.arc(0, -31, 17, Math.PI, 0); fill(); [-1, 1].forEach(d => { poly([[d * 17, -33], [d * 15, -54], [d * 3, -45]]); poly([[d * 13, -42], [d * 12.6, -48], [d * 8, -45]], PAPER) }); line([[-10, -3], [-20, -8], [-22, -16]], 6) }
-});
+/* ---------- 角色：學徒的動作圖案在 ink.js。每個位置都有自己的動作，像真的液晶掌機 ---------- */
+const hero = (k, x, y, pose, s, flip) => { if (ghost) g.globalAlpha = .1; Ink.hero(g, k, x, y, pose, s, flip) };
 /* 同伴依 BEASTS 編號（0 起）；異獸是 100 + FOES 編號 */
 const beast = (t, x, y, s = 1) => at(x, y, s, () => {
   const eyes = (y, d = 6, r = 3.4) => { [-d, d].forEach(x => { circ(x, y, r * 1.3, PAPER); circ(x, y, r * .8); circ(x + r * .3, y - r * .35, r * .3, PAPER) }); g.beginPath(); g.arc(0, y + r * .9, r * .8, .3, 2.84); g.lineWidth = 1.5; g.strokeStyle = PAPER; g.shadowColor = 'transparent'; g.stroke() };
@@ -171,17 +162,17 @@ const clear = () => { g.drawImage(back, 0, 0, W, H) };
 
 /* ---------- 玩法一：接東西 ---------- */
 function catchGame(o, end) {
-  const X = i => 64 + i * 58, rows = 6, beat = o.easy ? 330 : 250, total = o.easy ? 34 : 44; let pos = 2, t = 0, items = [], got = 0, bad = 0, drops = 0, thrower = 2, pose = 0, last = 0, acc = 0;
+  const X = i => 64 + i * 58, rows = 6, beat = o.easy ? 330 : 250, total = o.easy ? 34 : 44; let pos = 2, t = 0, items = [], got = 0, bad = 0, drops = 0, thrower = 2, pose = 0, last = 0, acc = 0, hurtT = 0; const CATCH = ['lunge', 'run', 'ready', 'run', 'lunge'];
   label('← 左|A 或 ←', '右 →|D 或 →'); msg('接住星星，避開炸彈');
   return { noRepeat: false, btn: i => { pos = Math.max(0, Math.min(4, pos + (i ? 1 : -1))); o.note(500, .04, .04, 'square') },
     state: () => ({ pos, items }),
     frame(now) { if (!last) last = now; acc += Math.min(200, now - last); last = now;
       while (acc > beat) { acc -= beat; t++; pose = 0;
-        items.forEach(e => e.r++); items = items.filter(e => { if (e.r < rows) return true; if (e.c === pos) { if (e.bomb) { bad++; o.note(110, .3, .12, 'sawtooth') } else { got++; pose = 1; o.note(880, .1, .07, 'square') } } return false });
+        items.forEach(e => e.r++); items = items.filter(e => { if (e.r < rows) return true; if (e.c === pos) { if (e.bomb) { bad++; hurtT = t + 2; o.note(110, .3, .12, 'sawtooth') } else { got++; pose = 1; o.note(880, .1, .07, 'square') } } return false });
         if (t % 3 === 1 && t < total - rows) { thrower = Math.max(0, Math.min(4, thrower + rnd(3) - 1)); const b = drops++ % 4 === 3; items.push({ c: thrower, r: 0, bomb: b }) }
         o.note(t % 2 ? 210 : 260, .03, .03, 'square'); }
       clear(); bar(1 - t / total); num(14, 8, got); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i >= bad);
-      for (let c = 0; c < 5; c++) { seg(c === thrower, () => beast(o.beast, X(c), 62, .62)); for (let r = 1; r < rows; r++) { const e = items.find(e => e.c === c && e.r === r), y = 62 + r * 18; seg(!!e, () => e && e.bomb ? bomb(X(c), y) : star(X(c), y, 9)) } seg(c === pos, () => hero(o.hero, X(c), 211, pose && c === pos ? [1, 1] : [2, 2], .9)) }
+      for (let c = 0; c < 5; c++) { seg(c === thrower, () => beast(o.beast, X(c), 62, .62)); for (let r = 1; r < rows; r++) { const e = items.find(e => e.c === c && e.r === r), y = 62 + r * 18; seg(!!e, () => e && e.bomb ? bomb(X(c), y) : star(X(c), y, 9)) } seg(c === pos, () => hero(o.hero, X(c), 211, hurtT > t && c === pos ? 'hurt' : pose && c === pos ? 'carry' : CATCH[c], .9, c < 2)) }
       line([[20, 222], [340, 222]], 2);
       const all = drops - Math.floor(drops / 4); if (t >= total || bad >= 3) end(Math.max(0, Math.min(6, Math.round(got / Math.max(1, all) * 6 - bad))), `接到 ${got} 顆星`) } };
 }
@@ -200,7 +191,7 @@ function drumGame(o, end) {
       clear(); bar(1 - t / ((lead + 33) * st)); num(14, 8, ok);
       X.forEach((x, l) => { for (let r = 0; r < 7; r++) { const y = 38 + r * 19, on = notes.some(n => n.l === l && n.s !== 1 && Math.round((n.t - t) / st) === 6 - r); seg(on, () => circ(x, y, 8)) }
         line([[x - 34, 166], [x - 14, 166]], 3); line([[x + 14, 166], [x + 34, 166]], 3); seg(true, () => { rect(x - 26, 184, 52, 26); g.beginPath(); g.ellipse(x, 184, 26, 8, 0, 0, PI2); fill(PAPER); g.lineWidth = 3; g.strokeStyle = INK; g.stroke() }); seg(pose[l], () => { line([[x - 34, 176], [x - 44, 168]], 3); line([[x + 34, 176], [x + 44, 168]], 3) }) });
-      seg(step % 2 === 0, () => beast(o.beast, 180, 86, .95)); seg(step % 2 === 1, () => beast(o.beast, 180, 79, .95)); [[0, 0], [1, 0], [0, 1]].forEach(p => seg(p + '' === pose + '', () => hero(o.hero, 180, 206, p, 1.15)));
+      seg(step % 2 === 0, () => beast(o.beast, 180, 86, .95)); seg(step % 2 === 1, () => beast(o.beast, 180, 79, .95)); [[0, 0], [1, 0], [0, 1]].forEach(p => seg(p + '' === pose + '', () => hero(o.hero, 180, 206, p[0] || p[1] ? 'hit' : 'drum', 1.1, p[0])));
       if (t > (lead + 33) * st) end(Math.min(6, Math.round(ok / notes.length * 6)), `打準 ${ok} / ${notes.length} 下`) } };
 }
 /* ---------- 玩法三：固定躲藏。5×3 棋盤，牠佔兩格不動，落空會顯示距離 ---------- */
@@ -248,16 +239,16 @@ const covers = shake => { g.save(); const q = i => shake === i ? 2 : 0;
   const x = 196 + q(10); g.fillStyle = PAPER; g.fillRect(x - 6, 192, 12, 25); thin([[x - 4, 217], [x - 4, 204], [x - 9, 204], [x - 9, 193], [x + 9, 193], [x + 9, 204], [x + 4, 204], [x + 4, 217]], 2); thin([[x - 13, 193], [x, 184], [x + 13, 193], [x - 13, 193]], 2);
   [[306 + q(3), 90, 8], [330 + q(3), 91, 9]].forEach(([x, y, z]) => { g.beginPath(); g.arc(x, y, z, 0, PI2); g.fillStyle = tint[0]; g.fill(); g.lineWidth = 2; g.stroke() }); g.restore() };
 function duelGame(o, end) {
-  let me = 9, foe = pick([0, 2, 3, 7]), trap = null, act = 1, left = o.easy ? 9 : 8, hp = 3, dmg = 0, show = 0, shot = null, busy = false, curs = 5, over = false, phase = o.trap ? 'trap' : 'go', prints = -1, shake = -1, slash = 0, pose = [0, 0], dice = null;
+  let me = 9, foe = pick([0, 2, 3, 7]), trap = null, act = 1, left = o.easy ? 9 : 8, hp = 3, dmg = 0, show = 0, shot = null, busy = false, curs = 5, over = false, phase = o.trap ? 'trap' : 'go', prints = -1, shake = -1, slash = 0, pose = '', left0 = 0, dice = null; const HIDE = ['peek', 'tip', 'run2', 'crouch', 'peek', 'tip2', 'ready', 'climb', 'crouch', 'stand', 'peek', 'tip'], WEST = [1, 0, 0, 1, 1, 0, 1, 1, 0, 0, 1, 1];
   const later = (ms, f) => setTimeout(() => { if (cur === self) f() }, ms), acts = () => { label('走過去|Enter', '丟飛鏢|空白鍵'); $('lcdL').disabled = !NEXT[me].includes(curs) }, floor = i => Math.floor(i / 4);
   /* 輕鬆：報出準確步數；標準：只聽得出遠近 */
   const far = d => o.easy ? `${d} 步外` : d <= 2 ? '很近' : d <= 4 ? '不遠' : '很遠';
   const hint = s => msg(`${s}　腳步聲：${far(STEPS[me][foe])}　剩 ${left} 次`);
   const finish = s => { over = true; show = 1e9; later(700, () => end(Math.min(6, dmg), s)) };
   const flee = () => { foe = pick(SPOTS.map((_, i) => i).filter(i => STEPS[me][i] >= 2 && i !== foe && i !== trap)); prints = -1 };
-  const after = s => { busy = false; pose = [0, 0]; if (hp <= 0) return finish('心用完了'); if (dmg >= 6) return finish('漂亮獲勝'); if (left <= 0) return finish('次數用完'); acts(); hint(s) };
+  const after = s => { busy = false; pose = ''; if (hp <= 0) return finish('心用完了'); if (dmg >= 6) return finish('漂亮獲勝'); if (left <= 0) return finish('次數用完'); acts(); hint(s) };
   /* 遇到怪物：玩家按鍵擲骰，點數大的打中對方；平手再擲。dice：[階段, 你的點數, 牠的點數, 開始時間] */
-  const clash = () => { show = Infinity; pose = [2, 1]; o.note(180, .25, .1, 'sawtooth'); dice = ['ask', 6, 6, 0]; label('', '擲骰子|空白鍵'); msg('遇到牠了！擲骰子，點數大的打中對方') };
+  const clash = () => { show = Infinity; pose = 'ready'; left0 = 0; o.note(180, .25, .1, 'sawtooth'); dice = ['ask', 6, 6, 0]; label('', '擲骰子|空白鍵'); msg('遇到牠了！擲骰子，點數大的打中對方') };
   const rollClash = () => { if (dice[0] !== 'ask') return; const a = Rules.die(), b = Rules.die(); dice = ['roll', a, b, performance.now()]; label('', ''); msg('擲骰中…'); [0, 1, 2, 3].forEach(k => o.note(300 + k * 40, .05, .05, 'square', k * .16));
     later(850, () => { dice[0] = 'show'; if (a === b) { msg(`${a} 比 ${b}，平手！再擲一次`); return later(1100, () => { dice[0] = 'ask'; label('', '擲骰子|空白鍵') }) }
       slash = performance.now() + 900; if (a > b) { dmg += 2; o.note(990, .2, .09, 'square'); msg(`你 ${a}、牠 ${b}：你贏了，造成 2 傷害！`) } else { hp--; o.note(110, .3, .12, 'sawtooth'); msg(`你 ${a}、牠 ${b}：牠贏了，你失去 1 顆心`) }
@@ -265,7 +256,7 @@ function duelGame(o, end) {
   const enemy = s => { const d = STEPS[me][foe], q = Math.random(), was = foe;
     /* 同一層且隔著距離：牠可能現身丟飛鏢，掩護點能擋下 */
     if (d > 1 && floor(me) === floor(foe) && q < .3) { show = performance.now() + 1100; shot = { a: foe, b: me, t: performance.now() }; o.note(420, .1, .08, 'square'); const safe = SPOTS[me][3];
-      return later(600, () => { shot = null; if (!safe) { hp--; o.note(110, .25, .12, 'sawtooth') } later(500, () => { if (Math.random() < .6) foe = pick(NEXT[foe].filter(n => n !== me)); after(safe ? `牠丟飛鏢，被${SPOTS[me][2]}擋下！` : '牠現身丟中你，失去 1 顆心。') }) }) }
+      return later(600, () => { shot = null; if (!safe) { hp--; pose = 'hurt'; left0 = 0; o.note(110, .25, .12, 'sawtooth') } later(500, () => { if (Math.random() < .6) foe = pick(NEXT[foe].filter(n => n !== me)); after(safe ? `牠丟飛鏢，被${SPOTS[me][2]}擋下！` : '牠現身丟中你，失去 1 顆心。') }) }) }
     if (q < .6) foe = [...NEXT[foe]].sort((a, b) => STEPS[a][me] - STEPS[b][me])[0]; else if (q < .88) foe = pick(NEXT[foe].filter(n => n !== me).concat(foe));
     prints = foe !== was && Math.random() < (o.easy ? .5 : .25) ? was : -1; shake = SPOTS[foe][3] ? foe : -1; if (shake >= 0) later(500, () => shake = -1);
     if (trap === foe) { const at = foe; dmg += o.trap.power; show = performance.now() + 1200; [523, 659, 784].forEach((f, i) => o.note(f, .15, .08, 'square', i * .1)); msg(`${o.trap.name}在${SPOTS[at][2]}突襲成功！`); return later(1300, () => { trap = null; flee(); after(`造成 ${o.trap.power} 傷害。`) }) }
@@ -273,7 +264,7 @@ function duelGame(o, end) {
   const go = i => { if (busy || over) return; curs = i;
     if (phase === 'trap') { if (i === me) return msg('不能放在自己的位置'); trap = i; phase = 'go'; if (foe === i) foe = pick([0, 2, 3, 7].filter(n => n !== i)); acts(); o.note(660, .1, .07, 'square'); return hint(`${o.trap.name}埋伏在${SPOTS[i][2]}。`) }
     if (act === 0) { if (!NEXT[me].includes(i)) return msg('那裡太遠，只能走到閃爍箭頭的地方'); left--; busy = true; me = i; o.note(300, .06, .06, 'square'); return me === foe ? clash() : later(350, () => enemy('')) }
-    if (i === me) return msg('那是你自己的位置，先選別的地方'); left--; busy = true; pose = [0, 1]; shot = { a: me, b: i, t: performance.now() }; o.note(700, .07, .06, 'square');
+    if (i === me) return msg('那是你自己的位置，先選別的地方'); left--; busy = true; pose = 'throw'; left0 = SPOTS[i][0] < SPOTS[me][0]; shot = { a: me, b: i, t: performance.now() }; o.note(700, .07, .06, 'square');
     later(450, () => { shot = null; if (i === foe) { dmg += 3; show = performance.now() + 1000; o.note(990, .2, .09, 'square'); msg('命中！造成 3 傷害。'); return later(1050, () => { flee(); after('牠又躲起來了。') }) } enemy('沒打中。') }) };
   if (phase === 'trap') { label('', '埋伏在這裡|空白鍵'); msg(`選一個地方，讓${o.trap.name}埋伏`) } else { acts(); hint('牠隱形了！') }
   const pickSpot = i => { if (busy || over) return; curs = i; if (phase === 'go') acts() };
@@ -282,16 +273,16 @@ function duelGame(o, end) {
     key(dx, dy) { if (dice) return; const c = curs % 4 + dx, f = floor(curs) + dy; if (c >= 0 && c < 4 && f >= 0 && f < 3) pickSpot(f * 4 + c) },
     state: () => ({ me, foe, dice, dmg, hp, body: [], found: [], phase, busy, over, spot: i => [SPOTS[i][0], SPOTS[i][1] - 20] }),
     frame(now) { clear(); num(14, 6, left, .8); bar(1 - dmg / 6); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i < hp); const blink = Math.floor(now / 350) % 2; scenery(blink ? shake : -1);
-      SPOTS.forEach(([x, y], i) => { const isMe = i === me, isFoe = i === foe && now < show; if (!isMe) seg(false, () => hero(o.hero, x, y, [0, 0], .66));
+      SPOTS.forEach(([x, y], i) => { const isMe = i === me, isFoe = i === foe && now < show; if (!isMe) seg(false, () => hero(o.hero, x, y - 2, HIDE[i], .66, WEST[i]));
         const can = phase === 'go' && NEXT[me].includes(i) && !busy; if (i === curs && !over) { g.save(); g.beginPath(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => { const X = x + a * 23, Y = y - 23 + b * 27; g.moveTo(X - a * 9, Y); g.lineTo(X, Y); g.lineTo(X, Y - b * 9) }); g.lineWidth = 8; g.strokeStyle = '#fff6dc'; g.stroke(); g.lineWidth = 4; g.strokeStyle = '#a02c1e'; g.stroke(); g.restore() } else if (can) { g.save(); g.globalAlpha = blink ? .75 : .2; poly([[x - 6, y - 52], [x + 6, y - 52], [x, y - 45]]); g.restore() }
         if (i === trap) seg(true, () => beast(o.trap.t, x + 15, y + 4, .42)); if (i === prints) seg(blink, () => [[-7, 0], [1, -4], [9, 0]].forEach(([a, b]) => { g.beginPath(); g.ellipse(x + a, y + b, 3, 1.9, 0, 0, PI2); fill() }));
-        if (isMe) seg(true, () => hero(o.hero, isFoe ? x - 13 : x, y - (blink && !busy ? 1.5 : 0), pose, .68)); if (isFoe) seg(true, () => beast(o.beast, isMe ? x + 15 : x, y, .74)) });
+        if (isMe) seg(true, () => hero(o.hero, isFoe ? x - 13 : x, y - 2 - (blink && !busy ? 1.5 : 0), pose || HIDE[i], .68, pose ? left0 : WEST[i])); if (isFoe) seg(true, () => beast(o.beast, isMe ? x + 15 : x, y, .74)) });
       covers(blink ? shake : -1);
       if (now < slash && blink) seg(true, () => { const [x, y] = SPOTS[me]; line([[x - 8, y - 48], [x + 12, y - 8]], 3); line([[x + 12, y - 48], [x - 8, y - 8]], 3) });
       /* 骰子畫面：左邊是你，右邊是牠 */
       if (dice) { g.save(); g.fillStyle = PAPER; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.rect(62, 44, 236, 132); g.fill(); g.stroke(); g.restore(); const spin = dice[0] === 'roll', win = dice[0] === 'show' ? Math.sign(dice[1] - dice[2]) : 0;
         [[128, dice[1], 1], [232, dice[2], -1]].forEach(([x, v, side]) => { const n = spin ? 1 + Math.floor(now / 70 + (side > 0 ? 0 : 3)) % 6 : v, dy = spin ? -Math.abs(Math.sin(now / 90 + side)) * 8 : 0, lose = win === -side; if (lose) g.globalAlpha = .35;
-          seg(true, () => { side > 0 ? hero(o.hero, x, 100, win === 1 ? [1, 1] : [0, 0], .62) : beast(o.beast, x, 100, .74) }); g.save(); g.strokeStyle = INK; g.lineWidth = 3; g.fillStyle = '#e9edd9'; g.beginPath(); g.rect(x - 24, 114 + dy, 48, 48); g.fill(); g.stroke(); g.restore();
+          seg(true, () => { side > 0 ? hero(o.hero, x, 100, win === 1 ? 'carry' : win === -1 ? 'hurt' : 'ready', .62) : beast(o.beast, x, 100, .74) }); g.save(); g.strokeStyle = INK; g.lineWidth = 3; g.fillStyle = '#e9edd9'; g.beginPath(); g.rect(x - 24, 114 + dy, 48, 48); g.fill(); g.stroke(); g.restore();
           if (dice[0] === 'ask') { g.save(); g.fillStyle = INK; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('?', x, 139); g.restore() } else [[[0, 0]], [[-1, -1], [1, 1]], [[-1, -1], [0, 0], [1, 1]], [[-1, -1], [1, -1], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]]][n - 1].forEach(([a, b]) => seg(true, () => circ(x + a * 13, 138 + dy + b * 13, 4))); g.globalAlpha = 1 });
         g.save(); g.fillStyle = INK; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(win > 0 ? '＞' : win < 0 ? '＜' : dice[0] === 'show' ? '＝' : '：', 180, 138); g.restore() }
       if (shot) { const t = Math.min(1, (now - shot.t) / 420), A = SPOTS[shot.a], B = SPOTS[shot.b], x = A[0] + (B[0] - A[0]) * t, y = A[1] - 18 + (B[1] - A[1]) * t - Math.sin(t * Math.PI) * 16; seg(true, () => { poly([...Array(8)].map((_, i) => { const a = i * Math.PI / 4 + now / 60, q = i % 2 ? 3 : 10; return [x + Math.cos(a) * q, y + Math.sin(a) * q] })); circ(x, y, 1.8, PAPER) }) } } };
@@ -300,7 +291,7 @@ function duelGame(o, end) {
 /* ---------- 玩法五：滾輪山道。沿三層坡道往上走，滾輪來了就跳過 ---------- */
 function climbGame(o, end) {
   const F = 6, L = F * 3 - 1, spot = i => { const f = Math.floor(i / F), c = i % F; return [f % 2 ? 290 - c * 50 : 40 + c * 50, 212 - f * 62] }, beat = o.easy ? 400 : 300;
-  let at0 = 0, hp = 3, acc = 0, last = 0, t = 0, air = 0, over = false, ouch = 0, best = 0, wheels = [], next = 2;
+  let at0 = 0, hp = 3, acc = 0, last = 0, t = 0, air = 0, over = false, ouch = 0, best = 0, wheels = [], next = 2; const WALK = ['run', 'run2', 'run', 'tip', 'run2', 'climb'];
   label('', '跳|空白鍵');
   /* 第一、三層往右走，第二層往左走；走到底按「上」爬樓梯 */
   const dirOf = f => f % 2 ? -1 : 1, atStair = () => at0 % F === F - 1 && at0 < L, guide = () => { const f = Math.floor(at0 / F); return atStair() ? '按「上」爬樓梯' : `第 ${f + 1} 層，往${dirOf(f) > 0 ? '右' : '左'}走${f === 2 ? '去敲鐘' : ''}` };
@@ -320,7 +311,7 @@ function climbGame(o, end) {
       clear(); bar(at0 / L); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i < hp); const blink = Math.floor(now / 140) % 2;
       /* 坡道與梯子 */
       g.save(); g.lineCap = 'round'; [0, 1, 2].forEach(f => { const y = 222 - f * 62; g.fillStyle = tint[1]; g.strokeStyle = INK; g.lineWidth = 1.6; g.beginPath(); g.rect(14, y, 304, 7); g.fill(); g.stroke() }); [[312, 160], [18, 98]].forEach(([x, y]) => { line([[x - 7, y], [x - 7, y + 62]], 1.8); line([[x + 7, y], [x + 7, y + 62]], 1.8); for (let k = 1; k < 6; k++) line([[x - 7, y + k * 10], [x + 7, y + k * 10]], 1.4) }); g.restore();
-      for (let i = 0; i <= L; i++) { const [x, y] = spot(i); seg(wheels.includes(i), () => { circ(x, y + 1, 9); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + i; circ(x + Math.cos(a) * 9, y + 1 + Math.sin(a) * 9, 2.6) } circ(x, y + 1, 3.4, PAPER) }); seg(i === at0 && !(ouch && blink), () => hero(o.hero, x, y + 4 - (air && i === at0 ? 20 : 0), air ? [1, 1] : i % 2 ? [2, 0] : [0, 2], .6)) }
+      for (let i = 0; i <= L; i++) { const [x, y] = spot(i); seg(wheels.includes(i), () => { circ(x, y + 1, 9); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + i; circ(x + Math.cos(a) * 9, y + 1 + Math.sin(a) * 9, 2.6) } circ(x, y + 1, 3.4, PAPER) }); seg(i === at0 && !(ouch && blink), () => hero(o.hero, x, y + 3 - (air && i === at0 ? 18 : 0), i === at0 && (ouch || air) ? ouch ? 'hurt' : 'jump' : i === L ? 'carry' : WALK[i % F], .62, Math.floor(i / F) % 2)) }
       /* 箭頭指出下一步的方向，走到樓梯口就指向上 */
       if (!over && Math.floor(now / 350) % 2) { const [x, y] = spot(at0), d = dirOf(Math.floor(at0 / F)); seg(true, () => atStair() ? poly([[x + d * 22 - 8, y - 22], [x + d * 22 + 8, y - 22], [x + d * 22, y - 35]]) : poly([[x + d * 20, y - 24], [x + d * 20, y - 8], [x + d * 32, y - 16]])) }
       seg(true, () => beast(o.beast, 336, 74, .56)); seg(true, () => { poly([[284, 28], [296, 28], [300, 44], [280, 44]]); circ(290, 47, 3); line([[272, 26], [308, 26]], 2.4) }) } };
@@ -330,7 +321,7 @@ function climbGame(o, end) {
 /* 閉眼時眼皮的位置：[高度, 左右眼 x] */
 const EYES = { 100: [28, [-6.5, 6.5]], 102: [43, [-5.5, 5.5]], 103: [41, [-5.5, 5.5]], 104: [30, [-5.8, 5.8]], 105: [25, [-5.6, 5.6]], 106: [30, [.4, 11.6]], 107: [30, [-5.2, 5.2]], 108: [33, [-5.4, 5.4]], 109: [39, [-3.8, 3.8]], 110: [47, [-5.6, 5.6]], 111: [46, [-6.6, 6.6]], 112: [40, [-5.4, 5.4]], 113: [37, [28]], 14: [43, [-3]], 16: [35, [-7, 7]], 17: [32, [-6.4, 6.4]], 18: [30, [-5.2, 5.2]], 19: [46, [-6.4, 6.4]], 20: [43, [-10, 10]], 21: [48, [-6, 6]], 22: [58, [-8.5, 0, 8.5]], 23: [48, [1]], 24: [40, [-5.2, 5.2]], 25: [47, [-4.4, 4.4]], 26: [42, [0]], 27: [59, [-2.6, 2.6]], 114: [46, [-5]], 115: [30, [-27, 27]], 116: [43, [-7.6, 7.6]], 117: [0, []], 15: [20, [-15, -3]], 6: [10, [-5.8, 5.8]], 7: [34, [-5.8, 5.8]], 8: [31, [-6]], 10: [35, [-5.6, 5.6]], 11: [38, [-5.8, 5.8]], 12: [36, [-6.4, 6.4]], 13: [23, [-5.4, 5.4]] };
 function sneakGame(o, end) {
-  const N = 7, X = i => 38 + i * 42, beat = o.easy ? 520 : 420, NIGHT = o.easy ? 10 : 9; let me = 0, has = false, got = 0, hp = 3, acc = 0, last = 0, t = 0, mode = 0, left = 6, naps = 0, ouch = 0, over = false, moved = 0;
+  const N = 7, X = i => 38 + i * 42, beat = o.easy ? 520 : 420, NIGHT = o.easy ? 10 : 9; let me = 0, has = false, got = 0, hp = 3, acc = 0, last = 0, t = 0, mode = 0, left = 6, naps = 0, ouch = 0, over = false, moved = 0; const SNEAK = ['stand', 'tip', 'run2', 'tip2', 'tip', 'run2', 'lunge'];
   msg('牠睡著才能走。拿右邊的星星搬回左邊，共 3 顆'); label('← 左|A 或 ←', '右 →|D 或 →');
   const done = s => { over = true; setTimeout(() => { if (cur === self) end(got * 2, s) }, 900) };
   const self = { noRepeat: true,
@@ -347,7 +338,7 @@ function sneakGame(o, end) {
       g.save(); g.fillStyle = tint[1]; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.rect(120, 122, 130, 12); g.fill(); g.stroke(); g.restore();
       seg(true, () => beast(o.beast, 184 + shake, 117, 1.2)); if (mode < 2) seg(true, () => { const [h, xs] = EYES[o.beast] || [33, [-6, 6]], y = 117 - h * 1.2; xs.forEach(x => { rect(184 + shake + x - 5.5, y - 6, 11, 12); g.beginPath(); g.arc(184 + shake + x, y - 1, 3.6, .2, 2.94); g.lineWidth = 2; g.strokeStyle = PAPER; g.shadowColor = 'transparent'; g.stroke() }) });
       const zz = Math.floor(now / 500) % 3; [0, 1, 2].forEach(i => seg(mode === 0 && i <= zz, () => { const x = 232 + i * 17, y = 82 - i * 13, q = 5 + i * 1.6; line([[x - q, y - q], [x + q, y - q], [x - q, y + q], [x + q, y + q]], 2.6) })); if (mode === 1) seg(true, () => bubble(238, 74, '?')); if (mode === 2) { seg(true, () => bubble(238, 74, '!')); g.save(); g.globalAlpha = .16; poly([[172, 84], [196, 84], [340, 214], [20, 214]]); g.restore() }
-      for (let i = 0; i < N; i++) { seg(i === me && !(ouch && blink), () => { hero(o.hero, X(i), 211, has && i === me ? [1, 1] : moved ? [2, 0] : [0, 2], .84) }); if (i === me && has) seg(true, () => star(X(i), 142, 9)) }
+      for (let i = 0; i < N; i++) { seg(i === me && !(ouch && blink), () => { hero(o.hero, X(i), 211, i === me && ouch ? 'hurt' : i === me && has ? moved ? 'carry' : 'carry2' : i === me && mode === 2 ? 'tip2' : SNEAK[i], .84, has && i === me) }); if (i === me && has) seg(true, () => star(X(i), 141, 9)) }
       seg(!has && got < 3, () => { star(334, 196, 10); star(334, 178, 7) }); seg(true, () => { rect(4, 200, 20, 20); rect(2, 196, 24, 5) }); line([[4, 222], [356, 222]], 2) } };
   return self;
 }
