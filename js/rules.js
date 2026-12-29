@@ -63,7 +63,7 @@
   const FOES = [
     { game: 'moving', name: '赤風翼虎', origin: '窮奇', img: 'img/foe-tiger.webp', color: '#e2553c' },
     { game: 'drum', name: '獨足雷牛', origin: '夔',   img: 'img/foe-bull.webp',  color: '#3f8fd0' },
-    { game: 'fixed', name: '獨足焰鶴', origin: '畢方', img: 'img/foe-crane.webp', color: '#4a5ae0' },
+    { game: 'bounce', name: '獨足焰鶴', origin: '畢方', img: 'img/foe-crane.webp', color: '#4a5ae0' },
     { game: 'drum', name: '三首笑鴉', origin: '鵸鵌', img: 'img/foe-crow.webp', color: '#9a55d8' },
     { game: 'catch', name: '尖角夜雕', origin: '蠱雕', img: 'img/foe-eagle.webp', color: '#8fa6bb' },
     { game: 'moving', name: '九焰靈狐', origin: '九尾狐', img: 'img/foe-ninetail.webp', color: '#3fc4c4' },
@@ -73,12 +73,12 @@
     { game: 'drum', name: '赤足戰猿', origin: '朱厭', img: 'img/foe-ape.webp', color: '#d8455a' },
     { game: 'fixed', name: '六足旱蜥', origin: '肥遺', img: 'img/foe-lizard.webp', color: '#d99a3c' },
     { game: 'catch', name: '十身幻魚', origin: '何羅魚', img: 'img/foe-tenfish.webp', color: '#35c79a' },
-    { game: 'climb', name: '飛翼洪魚', origin: '蠃魚', img: 'img/foe-wingfish.webp', color: '#35b8cf' },
+    { game: 'bridge', name: '飛翼洪魚', origin: '蠃魚', img: 'img/foe-wingfish.webp', color: '#35b8cf' },
     { game: 'sneak', name: '鳥首玄龜', origin: '旋龜', img: 'img/foe-turtle.webp', color: '#4a86ec' },
     { game: 'sneak', name: '晝夜燭蛇', origin: '燭龍', img: 'img/foe-candle.webp', color: '#f0a030' },
     { game: 'climb', name: '雙首黑豚', origin: '并封', img: 'img/foe-boar.webp', color: '#a06cf0' },
-    { game: 'moving', name: '無首戰神', origin: '刑天', img: 'img/foe-xingtian.webp', color: '#ff6a3c' },
-    { game: 'drum', name: '無面舞獸', origin: '帝江', img: 'img/foe-pouch.webp', color: '#ff5040' }
+    { game: 'block', name: '無首戰神', origin: '刑天', img: 'img/foe-xingtian.webp', color: '#ff6a3c' },
+    { game: 'dance', name: '無面舞獸', origin: '帝江', img: 'img/foe-pouch.webp', color: '#ff5040' }
   ];
   /* 橘色星星格抽的卡。item: true 會放進背包，輪到自己時再用；其餘立即生效 */
   const CARDS = [

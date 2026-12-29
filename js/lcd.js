@@ -26,7 +26,7 @@ const hero = (k, x, y, pose, s, flip) => { if (ghost) g.globalAlpha = .1; Ink.he
 const SKIN = [
   { scene: '隱密躲藏：牠藏在風裡，留意飄動的葉子，猜出牠在哪裡。', his: 'leaf', sign: 'leaf', words: [['腳印', '落葉'], ['牠的飛鏢', '牠的風刃'], ['牠丟飛鏢', '牠吹出風刃']] },
   { scene: '打鼓：跟著雷聲敲雷鼓，打準就會閃電。', bead: 'bolt', words: [['圓點', '閃電'], ['鼓點', '閃電']], fx: 'thunder' },
-  { scene: '找出躲藏處：牠躲在火光裡不動，潑水找出牠。', mine: 'bucket', words: [['丟飛鏢', '潑水'], ['飛鏢', '水桶']] },
+  { scene: '彈跳護送：牠讓鳥巢著火了，用布接住雛鳥，送到右邊的鳥巢。' },
   { scene: '打鼓：三張嘴輪流唱歌，跟著音符敲鼓。', bead: 'note', words: [['圓點', '音符'], ['鼓點', '音符']] },
   { scene: '接東西：牠從懸崖上丟蛋下來，接住蛋，小心石頭。', good: 'egg', bad: 'rock', words: [['星星', '蛋'], ['顆星', '顆蛋'], ['炸彈', '石頭']] },
   { scene: '隱密躲藏：只看得到飄動的狐火，猜出牠在哪裡。', his: 'flame', sign: 'flame', words: [['腳印', '狐火'], ['牠的飛鏢', '牠的狐火'], ['牠丟飛鏢', '牠丟出狐火']] },
@@ -36,12 +36,12 @@ const SKIN = [
   { scene: '打鼓：牠捶著胸口打拍子，跟著敲鼓。', bead: 'fist', words: [['圓點', '拳頭'], ['鼓點', '拳頭']] },
   { scene: '找出躲藏處：牠躲在乾裂的沙地下，倒水把牠找出來。', mine: 'bucket', words: [['丟飛鏢', '倒水'], ['飛鏢', '水桶']], fx: 'dry' },
   { scene: '接東西：十個身體丟出珍珠，接住珍珠，小心海膽。', good: 'pearl', bad: 'urchin', words: [['星星', '珍珠'], ['顆星', '顆珍珠'], ['炸彈', '海膽']] },
-  { scene: '滾輪山道：牠帶來洪水，跳過漩渦，爬到最上面敲鐘。', roll: 'wave', words: [['滾輪山道', '洪水山道'], ['滾輪滾', '漩渦捲'], ['滾輪', '漩渦']] },
+  { scene: '補橋：牠用洪水沖斷了橋，補上缺口，讓小螃蟹過橋。' },
   { scene: '夜半搬星：趁牠打瞌睡，偷偷搬走 3 顆珍珠。', good: 'pearl', words: [['夜半搬星', '夜半搬珍珠'], ['顆星星', '顆珍珠'], ['顆星', '顆珍珠'], ['星星', '珍珠']] },
   { scene: '夜半搬星：牠閉眼是黑夜，睜眼就變白天。天黑時才能搬星星。', fx: 'daynight' },
   { scene: '滾輪山道：兩個頭噴出隕石，跳過去，爬到最上面敲鐘。', roll: 'meteor', words: [['滾輪山道', '隕石山道'], ['滾輪', '隕石']] },
-  { scene: '隱密躲藏：牠隱形了，會丟出飛斧。猜出牠在哪裡。', his: 'axe', words: [['牠的飛鏢', '牠的飛斧'], ['牠丟飛鏢', '牠丟飛斧']] },
-  { scene: '打鼓：牠跟著節拍跳舞，看音符敲鼓。', bead: 'note', words: [['圓點', '音符'], ['鼓點', '音符']], fx: 'dance' }
+  { scene: '格擋反擊：看牠的斧頭從哪一路砍來，擋下來再反擊。' },
+  { scene: '記舞步：牠跳一段舞，照著順序跳一次。' }
 ];
 let skin = {}; const said = t => (skin.words || []).reduce((s, [a, b]) => s.split(a).join(b), t);
 const good = (x, y, r = 9) => prop(skin.good || 'star', x, y, r / 11), risky = (x, y) => prop(skin.bad || 'bomb', x, y, .88);
@@ -103,7 +103,10 @@ const pal = (t, x, y, s = 1) => at(x, y, s, () => {
 });
 const bomb = (x, y) => prop('bomb', x, y, .92);
 const heart = (x, y, on) => seg(on, () => prop('heart', x, y + 1, .95));
-const bar = v => { for (let i = 0; i < 12; i++) seg(i < Math.round(v * 12), () => rect(108 + i * 12, 9, 9, 6)) };
+/* 計分模式（圖鑑裡單獨玩）：上方顯示分數，失誤 3 次才結束，分數越高速度越快 */
+let arc = false, pts = 0;
+const add = n => { if (arc) pts = Math.min(99999, pts + n) }, rush = (low = .5) => arc ? Math.max(low, 1 - pts / 1600) : 1;
+const bar = v => { if (arc) { const s = String(pts); for (let i = 0; i < 5; i++) { const c = s[s.length - 5 + i]; digit(136 + i * 17, 5, c === undefined ? null : +c, .82) } return } for (let i = 0; i < 12; i++) seg(i < Math.round(v * 12), () => rect(108 + i * 12, 9, 9, 6)) };
 
 /* ---------- 外殼與按鍵 ---------- */
 const msg = t => $('lcdMsg').textContent = said(t);
@@ -157,16 +160,16 @@ const clear = () => { g.drawImage(back, 0, 0, W, H) };
 function catchGame(o, end) {
   /* 牠站在左上角的石台，丟得越遠，弧線越高。r 是飛到第幾格（1～5），第 6 拍落到手上 */
   const X = i => 108 + i * 56, rows = 6, at6 = (c, r) => { const u = r / rows; return [84 + (X(c) - 84) * u, 64 + 90 * u * u - (6 + c * 8) * 4 * u * (1 - u)] };
-  const beat = o.easy ? 330 : 250, total = o.easy ? 34 : 44, CATCH = ['lunge', 'run', 'ready', 'run', 'lunge']; let pos = 2, t = 0, items = [], got = 0, bad = 0, drops = 0, aim = 2, pose = 0, last = 0, acc = 0, hurtT = 0, toss = 0;
+  const beat = o.easy ? 330 : 250, total = arc ? 1e9 : o.easy ? 34 : 44, CATCH = ['lunge', 'run', 'ready', 'run', 'lunge']; let pos = 2, t = 0, items = [], got = 0, bad = 0, drops = 0, aim = 2, pose = 0, last = 0, acc = 0, hurtT = 0, toss = 0;
   label('← 左|A 或 ←', '右 →|D 或 →'); msg('看弧線判斷落點，接住星星，避開炸彈');
   return { noRepeat: false, btn: i => { pos = Math.max(0, Math.min(4, pos + (i ? 1 : -1))); o.note(500, .04, .04, 'square') },
     state: () => ({ pos, items }),
     frame(now) { if (!last) last = now; acc += Math.min(200, now - last); last = now;
-      while (acc > beat) { acc -= beat; t++; pose = 0; if (toss) toss--;
-        items.forEach(e => e.r++); items = items.filter(e => { if (e.r < rows) return true; if (e.c === pos) { if (e.bomb) { bad++; hurtT = t + 2; o.note(110, .3, .12, 'sawtooth') } else { got++; pose = 1; o.note(880, .1, .07, 'square') } } return false });
+      while (acc > beat * rush()) { acc -= beat * rush(); t++; pose = 0; if (toss) toss--;
+        items.forEach(e => e.r++); items = items.filter(e => { if (e.r < rows) return true; if (e.c === pos) { if (e.bomb) { bad++; hurtT = t + 2; o.note(110, .3, .12, 'sawtooth') } else { got++; add(10); pose = 1; o.note(880, .1, .07, 'square') } } else if (arc && !e.bomb) { bad++; msg('漏接了！'); o.note(140, .25, .1, 'sawtooth') } return false });
         if (t % 3 === 1 && t < total - rows) { aim = Math.max(0, Math.min(4, aim + rnd(5) - 2)); const b = drops++ % 4 === 3; items.push({ c: aim, r: 0, bomb: b }); toss = 2 }
         o.note(t % 2 ? 210 : 260, .03, .03, 'square'); }
-      clear(); bar(1 - t / total); num(258, 7, got, .75); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i >= bad);
+      clear(); bar(1 - t / total); if (!arc) num(258, 7, got, .75); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i >= bad);
       g.save(); g.fillStyle = tint[1]; g.strokeStyle = INK; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, 104); g.lineTo(82, 104); g.quadraticCurveTo(90, 108, 82, 114); g.lineTo(58, 116); g.quadraticCurveTo(40, 132, 0, 138); g.closePath(); g.fill(); g.stroke(); g.restore();
       seg(!toss, () => beast(o.beast, 42, 97, .84, { flip: 1 })); seg(!!toss, () => beast(o.beast, 47, 95, .84, { flip: 1, rot: .2 }));
       for (let c = 0; c < 5; c++) { for (let r = 1; r < rows; r++) { const e = items.find(e => e.c === c && e.r === r), [x, y] = at6(c, r); seg(!!e, () => e && e.bomb ? risky(x, y) : good(x, y)) } seg(c === pos, () => hero(o.hero, X(c), 211, hurtT > t && c === pos ? 'hurt' : pose && c === pos ? 'carry' : CATCH[c], .74, c < 2)) }
@@ -177,39 +180,40 @@ function catchGame(o, end) {
 const TUNE = [392, 0, 440, 494, 587, 0, 494, 440, 392, 0, 330, 392, 440, 0, 0, 0, 494, 0, 587, 659, 587, 0, 494, 440, 392, 440, 494, 440, 392, 0, 0, 0];
 const BEATS = [[0, 0], [4, 1], [8, 0], [10, 0], [12, 1], [16, 0], [18, 1], [20, 0], [22, 1], [24, 0], [26, 0], [28, 1]];
 function drumGame(o, end) {
-  const st = o.easy ? 330 : 270, win = o.easy ? 230 : 170, lead = 7, X = [92, 268]; let t0 = 0, seen = 0, played = -1, ok = 0, pose = [0, 0], poseT = 0, flash = '';
+  const st = o.easy ? 330 : 270, win = o.easy ? 230 : 170, lead = 7, X = [92, 268]; let clk = 0, seen = 0, played = -1, ok = 0, bad = 0, loop = 1, pose = [0, 0], poseT = 0, flash = '';
   const notes = [...BEATS, ...(o.easy ? [] : [[14, 0], [15, 1], [30, 0], [31, 1]])].sort((a, b) => a[0] - b[0]).map(([b, l]) => ({ t: (b + lead) * st, l, s: 0 }));
   label('左鼓|A 或 ←', '右鼓|D 或 →'); msg('鼓點碰到橫線時，敲同一邊的鼓');
-  return { noRepeat: true, btn(i) { const now = performance.now() - t0, n = notes.find(n => !n.s && n.l === i && Math.abs(n.t - now) < win); pose = i ? [0, 1] : [1, 0]; poseT = now; o.note(i ? 150 : 105, .16, .16, 'triangle'); if (n) { n.s = 1; ok++; flash = '準！' } else flash = '太早或太晚'; msg(flash) },
-    state: () => ({ now: performance.now() - t0, notes }),
-    frame(now) { if (!t0) t0 = now; if (seen && now - seen > 400) t0 += now - seen; seen = now; /* 切到別的 App 再回來，從原處繼續 */ const t = now - t0, step = Math.floor(t / st);
-      while (played < step) { played++; const f = TUNE[played - lead]; if (played < lead ? played % 2 === 0 : f) o.note(played < lead ? 220 : f, .22, .05, 'square') }
-      notes.forEach(n => { if (!n.s && t - n.t > win) n.s = 2 }); if (t - poseT > 160) pose = [0, 0];
-      clear(); bar(1 - t / ((lead + 33) * st)); num(14, 8, ok);
+  return { noRepeat: true, btn(i) { const now = clk, n = notes.find(n => !n.s && n.l === i && Math.abs(n.t - now) < win); pose = i ? [0, 1] : [1, 0]; poseT = now; o.note(i ? 150 : 105, .16, .16, 'triangle'); if (n) { n.s = 1; ok++; add(10); flash = '準！' } else { flash = '太早或太晚'; if (arc) pts = Math.max(0, pts - 5) } msg(flash) },
+    state: () => ({ now: clk, notes }),
+    frame(now) { /* 切到別的 App 再回來，從原處繼續 */ if (seen && now - seen < 400) clk += (now - seen) / rush(.6); seen = now; const t = clk, step = Math.floor(t / st);
+      while (played < step) { played++; const f = TUNE[(played - lead + 64) % 32]; if (played < lead ? played % 2 === 0 : f) o.note(played < lead ? 220 : f, .22, .05, 'square') }
+      if (arc) { if (t > (lead + loop * 32 - 9) * st) { [...BEATS, ...(loop > 1 ? [[14, 0], [15, 1]] : []), ...(loop > 2 ? [[30, 0], [31, 1]] : [])].sort((a, b) => a[0] - b[0]).forEach(([b, l]) => notes.push({ t: (b + lead + loop * 32) * st, l, s: 0 })); loop++; while (notes[0].t < t - 3000) notes.shift() } }
+      notes.forEach(n => { if (!n.s && t - n.t > win) { n.s = 2; if (arc) { bad++; msg('漏掉了！'); o.note(140, .25, .1, 'sawtooth') } } }); if (t - poseT > 160) pose = [0, 0];
+      clear(); bar(1 - t / ((lead + 33) * st)); num(14, 8, ok % 100); if (arc) for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i >= bad);
       X.forEach((x, l) => { for (let r = 0; r < 7; r++) { const y = 38 + r * 19, on = notes.some(n => n.l === l && n.s !== 1 && Math.round((n.t - t) / st) === 6 - r); seg(on, () => prop(skin.bead || 'bead', x, y, .95)) }
         line([[x - 34, 166], [x - 14, 166]], 3); line([[x + 14, 166], [x + 34, 166]], 3); seg(true, () => prop('drum', x, 203 + (pose[l] ? 2 : 0), .88)); seg(pose[l], () => { [-1, 1].forEach(d => { line([[x + d * 32, 178], [x + d * 40, 170]], 3); line([[x + d * 35, 187], [x + d * 45, 184]], 3) }) }) });
       if (skin.fx === 'thunder' && flash === '準！' && t - poseT < 160) { g.save(); g.globalAlpha = .16; g.fillStyle = '#fff6c8'; g.fillRect(0, 26, W, H); g.restore(); seg(true, () => { prop('bolt', 128, 62, 1.7, .2); prop('bolt', 234, 62, 1.7, -.2) }) }
-      if (skin.fx === 'dance') [[164, 98, -.16, 0], [176, 88, .1, 0], [196, 98, .16, 1], [184, 88, -.1, 1]].forEach(([x, y, rot, flip], i) => seg((step % 4 + 4) % 4 === i, () => beast(o.beast, x, y, .95, { rot, flip })));
-      else { seg(step % 2 === 0, () => beast(o.beast, 180, 98, .95, { rot: -.07 })); seg(step % 2 === 1, () => beast(o.beast, 180, 92, .95, { rot: .09 })) } [[0, 0], [1, 0], [0, 1]].forEach(p => seg(p + '' === pose + '', () => hero(o.hero, 180, 206, p[0] || p[1] ? 'hit' : 'drum', 1.1, p[0])));
-      if (t > (lead + 33) * st) end(Math.min(6, Math.round(ok / notes.length * 6)), `打準 ${ok} / ${notes.length} 下`) } };
+      { seg(step % 2 === 0, () => beast(o.beast, 180, 98, .95, { rot: -.07 })); seg(step % 2 === 1, () => beast(o.beast, 180, 92, .95, { rot: .09 })) } [[0, 0], [1, 0], [0, 1]].forEach(p => seg(p + '' === pose + '', () => hero(o.hero, 180, 206, p[0] || p[1] ? 'hit' : 'drum', 1.1, p[0])));
+      if (arc ? bad >= 3 : t > (lead + 33) * st) end(Math.min(6, Math.round(ok / notes.length * 6)), `打準 ${ok} / ${notes.length} 下`) } };
 }
 /* ---------- 玩法三：固定躲藏。5×3 棋盤，牠佔兩格不動，落空會顯示距離 ---------- */
 const pick = a => a[rnd(a.length)];
 function fixedGame(o, end) {
   const C = 5, Rr = 3, X = c => 60 + c * 60, Y = r => 74 + r * 62, key = p => p.c + ',' + p.r, dist = (a, b) => Math.abs(a.c - b.c) + Math.abs(a.r - b.r), cells = [...Array(15)].map((_, i) => ({ c: i % C, r: Math.floor(i / C) }));
-  const a = pick(cells), body = [a, pick(cells.filter(q => dist(a, q) === 1))], found = [], marks = {}; let left = o.easy ? 7 : 6, dmg = 0, curs = { c: 2, r: 1 }, over = false, busy = false, shot = null;
+  let a, body, found, marks, round = 0, hp = 3; const hide = () => { a = pick(cells); body = [a, pick(cells.filter(q => dist(a, q) === 1))]; found = []; marks = {}; round++ }; hide(); let left = o.easy ? 7 : 6, dmg = 0, curs = { c: 2, r: 1 }, over = false, busy = false, shot = null, show = false;
   const later = (ms, f) => setTimeout(() => { if (cur === self) f() }, ms);
   const fire = p => { if (busy || over) return; curs = p; if (marks[key(p)] !== undefined) return msg('那一格已經找過了');
     left--; busy = true; shot = p; o.note(700, .07, .06, 'square');
     later(330, () => { shot = null; busy = false; let s;
-      if (body.some(b => key(b) === key(p))) { found.push(p); marks[key(p)] = 'x'; dmg += 3; o.note(990, .2, .09, 'square'); s = '找到了！' }
+      if (body.some(b => key(b) === key(p))) { found.push(p); marks[key(p)] = 'x'; dmg += 3; add(20); o.note(990, .2, .09, 'square'); s = '找到了！' }
       else { const d = Math.min(...body.filter(b => !found.some(f => key(f) === key(b))).map(b => dist(b, p))); marks[key(p)] = d; s = `落空，離牠 ${d} 格。` }
+      if (arc && (found.length > 1 || left <= 0)) { const win = found.length > 1; if (win) add(left * 10); else hp--; busy = true; msg(win ? '全部找到！牠換地方躲了' : '次數用完，牠換地方躲了'); show = !win; return later(900, () => { if (hp <= 0) { over = true; return end(0, '') } show = false; hide(); dmg = 0; left = Math.max(4, 7 - Math.floor(round / 3)); busy = false; msg(`第 ${round} 次躲藏，剩 ${left} 次`) }) }
       if (found.length > 1 || left <= 0) { over = true; msg(s); return later(700, () => end(dmg, found.length > 1 ? '全部找到' : `找到 ${found.length} 處`)) } msg(`${s}　剩 ${left} 次`) }) };
   label('', '丟飛鏢|空白鍵'); msg('牠佔兩格不會動，選一格丟飛鏢');
   const self = { noRepeat: true, dpad: true, btn: () => fire(curs), key(dx, dy) { if (!dx && !dy) return fire(curs); curs = { c: Math.max(0, Math.min(C - 1, curs.c + dx)), r: Math.max(0, Math.min(Rr - 1, curs.r + dy)) } },
     tap(x, y) { const c = Math.round((x - 60) / 60), q = Math.round((y - 62) / 62); if (c >= 0 && c < C && q >= 0 && q < Rr) fire({ c, r: q }) }, state: () => ({ body, found, busy, over, spot: p => [60 + p.c * 60, 62 + p.r * 62] }),
-    frame() { clear(); if (skin.fx === 'dry') { g.save(); g.globalAlpha = .8; g.fillStyle = '#e3c897'; g.fillRect(0, 26, W, H); g.globalAlpha = 1; g.strokeStyle = '#b9935c'; g.lineWidth = 2; g.lineCap = 'round'; [[[20, 60], [44, 80], [38, 112]], [[44, 80], [82, 92], [96, 130]], [[82, 92], [118, 66]], [[330, 50], [306, 84], [322, 120], [300, 160]], [[306, 84], [262, 96], [236, 70]], [[96, 130], [70, 170], [88, 212]], [[96, 130], [150, 150], [170, 196]], [[150, 150], [204, 130], [262, 96]], [[204, 130], [232, 176], [220, 214]], [[232, 176], [300, 160], [340, 190]]].forEach(c => { g.beginPath(); c.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke() }); g.restore() } num(14, 6, left, .8); bar(1 - dmg / 6); cells.forEach(p => { const x = X(p.c), y = Y(p.r), k = key(p), on = key(curs) === k; g.strokeStyle = INK; g.lineWidth = on ? 3 : 1; g.globalAlpha = on ? .9 : .35; g.strokeRect(x - 27, y - 41, 54, 56); g.globalAlpha = 1;
-      seg(found.some(b => key(b) === k) || over && body.some(b => key(b) === k), () => beast(o.beast, x, y + 5, .72)); seg(shot && key(shot) === k, () => { prop(skin.mine || 'dart', x, y - 14, 1.25) }); if (typeof marks[k] === 'number') digit(x - 6, y - 24, marks[k], 1) }) } };
+    frame() { clear(); if (skin.fx === 'dry') { g.save(); g.globalAlpha = .8; g.fillStyle = '#e3c897'; g.fillRect(0, 26, W, H); g.globalAlpha = 1; g.strokeStyle = '#b9935c'; g.lineWidth = 2; g.lineCap = 'round'; [[[20, 60], [44, 80], [38, 112]], [[44, 80], [82, 92], [96, 130]], [[82, 92], [118, 66]], [[330, 50], [306, 84], [322, 120], [300, 160]], [[306, 84], [262, 96], [236, 70]], [[96, 130], [70, 170], [88, 212]], [[96, 130], [150, 150], [170, 196]], [[150, 150], [204, 130], [262, 96]], [[204, 130], [232, 176], [220, 214]], [[232, 176], [300, 160], [340, 190]]].forEach(c => { g.beginPath(); c.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke() }); g.restore() } num(14, 6, left, .8); bar(1 - dmg / 6); if (arc) for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i < hp); cells.forEach(p => { const x = X(p.c), y = Y(p.r), k = key(p), on = key(curs) === k; g.strokeStyle = INK; g.lineWidth = on ? 3 : 1; g.globalAlpha = on ? .9 : .35; g.strokeRect(x - 27, y - 41, 54, 56); g.globalAlpha = 1;
+      seg(found.some(b => key(b) === k) || (over || show) && body.some(b => key(b) === k), () => beast(o.beast, x, y + 5, .72)); seg(shot && key(shot) === k, () => { prop(skin.mine || 'dart', x, y - 14, 1.25) }); if (typeof marks[k] === 'number') digit(x - 6, y - 24, marks[k], 1) }) } };
   return self;
 }
 const bubble = (x, y, t) => { circ(x, y, 9); g.fillStyle = PAPER; g.shadowColor = 'transparent'; g.font = 'bold 14px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + 1) };
@@ -245,12 +249,13 @@ function duelGame(o, end) {
   const hint = s => msg(`${s}　腳步聲：${far(STEPS[me][foe])}　剩 ${left} 次`);
   const finish = s => { over = true; show = 1e9; later(700, () => end(Math.min(6, dmg), s)) };
   const flee = () => { foe = pick(SPOTS.map((_, i) => i).filter(i => STEPS[me][i] >= 2 && i !== foe && i !== trap)); prints = -1 };
-  const after = s => { busy = false; pose = ''; if (hp <= 0) return finish('心用完了'); if (dmg >= 6) return finish('漂亮獲勝'); if (left <= 0) return finish('次數用完'); acts(); hint(s) };
+  const after = s => { busy = false; pose = ''; if (arc && hp > 0 && (dmg >= 6 || left <= 0)) { if (dmg >= 6) { add(60); s = '打敗牠了！又來一隻。' } else { hp--; s = '次數用完，失去 1 顆心。' } dmg = 0; left = Math.max(6, 9 - Math.floor(pts / 250)); flee() }
+    if (hp <= 0) return finish('心用完了'); if (dmg >= 6) return finish('漂亮獲勝'); if (left <= 0) return finish('次數用完'); acts(); hint(s) };
   /* 遇到怪物：玩家按鍵擲骰，點數大的打中對方；平手再擲。dice：[階段, 你的點數, 牠的點數, 開始時間] */
   const clash = () => { show = Infinity; pose = 'ready'; left0 = 0; o.note(180, .25, .1, 'sawtooth'); dice = ['ask', 6, 6, 0]; label('', '擲骰子|空白鍵'); msg('遇到牠了！擲骰子，點數大的打中對方') };
   const rollClash = () => { if (dice[0] !== 'ask') return; const a = Rules.die(), b = Rules.die(); dice = ['roll', a, b, performance.now()]; label('', ''); msg('擲骰中…'); [0, 1, 2, 3].forEach(k => o.note(300 + k * 40, .05, .05, 'square', k * .16));
     later(850, () => { dice[0] = 'show'; if (a === b) { msg(`${a} 比 ${b}，平手！再擲一次`); return later(1100, () => { dice[0] = 'ask'; label('', '擲骰子|空白鍵') }) }
-      slash = performance.now() + 900; if (a > b) { dmg += 2; o.note(990, .2, .09, 'square'); msg(`你 ${a}、牠 ${b}：你贏了，造成 2 傷害！`) } else { hp--; o.note(110, .3, .12, 'sawtooth'); msg(`你 ${a}、牠 ${b}：牠贏了，你失去 1 顆心`) }
+      slash = performance.now() + 900; if (a > b) { dmg += 2; add(20); o.note(990, .2, .09, 'square'); msg(`你 ${a}、牠 ${b}：你贏了，造成 2 傷害！`) } else { hp--; o.note(110, .3, .12, 'sawtooth'); msg(`你 ${a}、牠 ${b}：牠贏了，你失去 1 顆心`) }
       later(1900, () => { dice = null; show = 0; acts(); flee(); after('牠又躲起來了。') }) }) };
   const enemy = s => { const d = STEPS[me][foe], q = Math.random(), was = foe;
     /* 同一層且隔著距離：牠可能現身丟飛鏢，掩護點能擋下 */
@@ -264,7 +269,7 @@ function duelGame(o, end) {
     if (phase === 'trap') { if (i === me) return msg('不能放在自己的位置'); trap = i; phase = 'go'; if (foe === i) foe = pick([0, 2, 3, 7].filter(n => n !== i)); acts(); o.note(660, .1, .07, 'square'); return hint(`${o.trap.name}埋伏在${SPOTS[i][2]}。`) }
     if (act === 0) { if (!NEXT[me].includes(i)) return msg('那裡太遠，只能走到閃爍箭頭的地方'); left--; busy = true; me = i; o.note(300, .06, .06, 'square'); return me === foe ? clash() : later(350, () => enemy('')) }
     if (i === me) return msg('那是你自己的位置，先選別的地方'); left--; busy = true; pose = 'throw'; left0 = SPOTS[i][0] < SPOTS[me][0]; shot = { a: me, b: i, t: performance.now() }; o.note(700, .07, .06, 'square');
-    later(450, () => { shot = null; if (i === foe) { dmg += 3; show = performance.now() + 1000; o.note(990, .2, .09, 'square'); msg('命中！造成 3 傷害。'); return later(1050, () => { flee(); after('牠又躲起來了。') }) } enemy('沒打中。') }) };
+    later(450, () => { shot = null; if (i === foe) { dmg += 3; add(30); show = performance.now() + 1000; o.note(990, .2, .09, 'square'); msg('命中！造成 3 傷害。'); return later(1050, () => { flee(); after('牠又躲起來了。') }) } enemy('沒打中。') }) };
   if (phase === 'trap') { label('', '埋伏在這裡|空白鍵'); msg(`選一個地方，讓${o.trap.name}埋伏`) } else { acts(); hint('牠隱形了！') }
   const pickSpot = i => { if (busy || over) return; curs = i; if (phase === 'go') acts() };
   const self = { noRepeat: true, dpad: true, btn(i) { if (dice) return i && rollClash(); if (over || phase === 'trap' && !i) return; act = i; go(curs) },
@@ -302,10 +307,11 @@ function climbGame(o, end) {
     key(dx, dy) { if (over || air || ouch > 3) return; const f = Math.floor(at0 / F), c = at0 % F, d = dirOf(f); let n = at0;
       if (dy < 0) { if (!atStair()) return msg(`這裡沒有樓梯。${guide()}`); n++ } else if (dy > 0) { if (c || !f) return; n-- }
       else if (dx === d) { if (atStair()) return msg(guide()); n++ } else { if (!c) return msg(guide()); n-- }
-      if (n > L) return; at0 = n; best = Math.max(best, at0); o.note(420 + at0 * 18, .05, .05, 'square'); msg(guide()); crash();
+      if (n > L) return; at0 = n; if (n > best) add(2); best = Math.max(best, at0); o.note(420 + at0 * 18, .05, .05, 'square'); msg(guide()); crash();
+      if (at0 >= L && arc) { add(50); o.note(1046, .3, .08, 'square'); at0 = best = 0; wheels = []; next = 3; ouch = 0; return msg('敲到鐘了！再爬一次') }
       if (at0 >= L && !over) { [784, 988, 1175].forEach((f, k) => o.note(f, .3, .08, 'square', k * .12)); msg('敲到鐘了！'); done(3 + hp, `剩 ${hp} 顆心登頂`) } }, state: () => ({ at: at0, wheels, air, over, hp }),
     frame(now) { if (!last) last = now; acc += Math.min(200, now - last); last = now;
-      while (acc > beat / 2) { acc -= beat / 2; t++; if (over) continue; if (ouch) ouch--; if (air) air--; if (t % 2) { crash(); continue }
+      while (acc > beat * rush() / 2) { acc -= beat * rush() / 2; t++; if (over) continue; if (ouch) ouch--; if (air) air--; if (t % 2) { crash(); continue }
         wheels = wheels.map(w => w - 1).filter(w => w >= 0); if (--next <= 0) { wheels.push(L - 1); next = (o.easy ? 5 : 4) + rnd(3); o.note(200, .06, .05, 'square') } crash() }
       clear(); bar(at0 / L); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i < hp); const blink = Math.floor(now / 140) % 2;
       /* 坡道與梯子 */
@@ -326,12 +332,12 @@ function sneakGame(o, end) {
   const self = { noRepeat: true,
     btn(i) { if (over || ouch > 2) return; if (mode === 2) { hp--; ouch = 6; has = false; me = Math.max(0, me - 2); o.note(110, .3, .12, 'sawtooth'); if (hp <= 0) { msg('心用完了'); return done(`搬回 ${got} 顆星`) } return msg('被發現了！牠睜眼時不要動') }
       me = Math.max(0, Math.min(N - 1, me + (i ? 1 : -1))); moved = 1 - moved; o.note(320, .04, .04, 'square');
-      if (me === N - 1 && !has) { has = true; msg('拿到星星，快搬回左邊'); o.note(880, .1, .07, 'square') } if (me === 0 && has) { has = false; got++; [660, 880].forEach((f, k) => o.note(f, .12, .07, 'square', k * .1)); if (got >= 3) { msg('全部搬回來了！'); return done('搬回 3 顆星') } msg(`搬回 ${got} 顆星，還差 ${3 - got} 顆星`) } },
+      if (me === N - 1 && !has) { has = true; msg('拿到星星，快搬回左邊'); o.note(880, .1, .07, 'square') } if (me === 0 && has) { has = false; got++; add(30); if (arc && got >= 3) got = 0; [660, 880].forEach((f, k) => o.note(f, .12, .07, 'square', k * .1)); if (got >= 3) { msg('全部搬回來了！'); return done('搬回 3 顆星') } msg(arc ? '搬回 1 顆星，再去拿' : `搬回 ${got} 顆星，還差 ${3 - got} 顆星`) } },
     key(dx) { if (dx) self.btn(dx > 0 ? 1 : 0) }, state: () => ({ me, has, mode, got, over, hp, n: N }),
     frame(now) { if (!last) last = now; acc += Math.min(200, now - last); last = now;
-      while (acc > beat / 2) { acc -= beat / 2; t++; if (over) continue; if (ouch) ouch--; if (--left > 0) continue;
+      while (acc > beat * rush(.55) / 2) { acc -= beat * rush(.55) / 2; t++; if (over) continue; if (ouch) ouch--; if (--left > 0) continue;
         /* 0 睡著 → 1 快醒了 → 2 睜眼；偶爾只是翻身 */
-        if (mode === 0) { mode = 1; left = o.easy ? 3 : 2; o.note(520, .08, .06, 'square') } else if (mode === 1) { if (Math.random() < .25) { mode = 0; left = 3 + rnd(4) } else { mode = 2; left = 3 + rnd(3); o.note(900, .15, .08, 'square') } } else { mode = 0; left = 6 + rnd(5); if (++naps >= NIGHT) { msg('天亮了'); done(`天亮前搬回 ${got} 顆星`) } } }
+        if (mode === 0) { mode = 1; left = o.easy ? 3 : 2; o.note(520, .08, .06, 'square') } else if (mode === 1) { if (Math.random() < .25) { mode = 0; left = 3 + rnd(4) } else { mode = 2; left = 3 + rnd(3); o.note(900, .15, .08, 'square') } } else { mode = 0; left = 6 + rnd(5); if (++naps >= NIGHT && !arc) { msg('天亮了'); done(`天亮前搬回 ${got} 顆星`) } } }
       clear(); bar(1 - naps / NIGHT); for (let i = 0; i < 3; i++) { heart(304 + i * 20, 12, i < hp); seg(i < got, () => good(22 + i * 20, 15, 8)) } const blink = Math.floor(now / 150) % 2, shake = mode === 1 && blink ? 3 : 0;
       if (skin.fx === 'daynight') { /* 燭龍：閉眼黑夜、睜眼白天 */ g.save(); if (mode === 2) { g.globalAlpha = .75; g.fillStyle = '#fdf0c2'; g.fillRect(0, 26, W, H); g.globalAlpha = 1; g.fillStyle = '#eec76a'; for (let i = 0; i < 10; i++) { const a = i * PI2 / 10; g.beginPath(); g.moveTo(54 + Math.cos(a - .14) * 21, 66 + Math.sin(a - .14) * 21); g.lineTo(54 + Math.cos(a) * 30, 66 + Math.sin(a) * 30); g.lineTo(54 + Math.cos(a + .14) * 21, 66 + Math.sin(a + .14) * 21); g.fill() } g.beginPath(); g.arc(54, 66, 17, 0, PI2); g.fill() } else { g.globalAlpha = mode ? .22 : .42; g.fillStyle = '#4a4f86'; g.fillRect(0, 26, W, H); g.globalAlpha = 1; g.fillStyle = '#f4ecc8'; g.beginPath(); g.arc(54, 66, 16, .9, 5.2); g.quadraticCurveTo(44, 66, 64, 78); g.fill(); [[96, 50], [124, 82], [288, 52], [318, 86], [30, 104]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 1.8, 0, PI2); g.fill() }) } g.restore() }
       /* 牠趴在上方的石台 */
@@ -342,9 +348,91 @@ function sneakGame(o, end) {
       seg(!has && got < 3, () => { good(334, 206, 11); good(338, 188, 8) }); seg(true, () => prop('chest', 15, 210, .95)); line([[4, 222], [356, 222]], 2) } };
   return self;
 }
-const GAMES = { catch: catchGame, drum: drumGame, fixed: fixedGame, moving: duelGame, climb: climbGame, sneak: sneakGame };
+/* ---------- 玩法七：記舞步。牠跳一段，用十字鍵照著跳，一次多一步 ---------- */
+function danceGame(o, end) {
+  const DIRS = [[-1, 0, 392], [1, 0, 494], [0, -1, 587], [0, 1, 330]], NAME = ['左', '右', '上', '下'], POSE = ['lunge', 'lunge', 'jump', 'crouch'], beat = o.easy ? 620 : 480;
+  let len = o.easy || arc ? 2 : 3, seq = [], hp = 3, wins = 0, phase = 'show', at = -1, t0 = 0, step = 0, me = -1, meT = 0, over = false, wrong = 0;
+  const later = (ms, f) => setTimeout(() => { if (cur === self) f() }, ms), show = () => { phase = 'show'; at = -1; step = 0; t0 = 0; msg(`看牠跳 ${len} 步`) };
+  const fresh = () => { seq = []; for (let i = 0; i < len; i++) { let d; do d = rnd(4); while (i > 1 && d === seq[i - 1] && d === seq[i - 2]); seq.push(d) } show() };
+  label('', ''); fresh();
+  const self = { noRepeat: true, dpad: true, btn() {}, state: () => ({ phase, seq, step, hp, wins, over }),
+    key(dx, dy) { if (phase !== 'play' || over) return; const d = dx < 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : dy > 0 ? 3 : -1; if (d < 0) return; me = d; meT = performance.now() + 420;
+      if (d === seq[step]) { o.note(DIRS[d][2], .22, .08, 'square'); if (++step < len) return msg(`第 ${step + 1} 步，共 ${len} 步`); phase = 'wait'; wins++; add(len * 10); [784, 988, 1175].forEach((f, k) => o.note(f, .16, .07, 'square', .12 + k * .1)); msg('全對！'); if (!arc && wins >= 3) { over = true; return later(900, () => end(6, '三段都跳對')) } len++; return later(1000, fresh) }
+      hp--; wrong = performance.now() + 900; phase = 'wait'; o.note(110, .3, .12, 'sawtooth'); msg(`跳錯了，應該是「${NAME[seq[step]]}」`); if (hp <= 0) { over = true; return later(900, () => end(wins * 2, `跳對 ${wins} 段`)) } later(1300, show) },
+    frame(now) { if (phase === 'show') { if (!t0) t0 = now + 500; const q = beat * rush(.6), i = Math.floor((now - t0) / q); if (now >= t0 && i !== at) { at = i; if (i < len) o.note(DIRS[seq[i]][2], .2, .07, 'triangle'); else { phase = 'play'; step = 0; msg('換你跳！用十字鍵照順序按') } } }
+      clear(); bar(1 - wins / 3); num(14, 8, len, .8); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i < hp); const q = beat * rush(.6), on = phase === 'show' && now >= t0 && (now - t0) % q < q * .72 ? seq[at] : -1, mine = now < wrong ? -1 : now < meT ? me : -1;
+      g.save(); g.fillStyle = tint[1]; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.ellipse(180, 121, 104, 9, 0, 0, PI2); g.fill(); g.stroke(); g.restore();
+      /* 上面是牠、下面是你：各有左、右、上、下和站著五個位置 */
+      DIRS.forEach(([dx, dy], i) => { const x = 180 + dx * 62, y = 112 + dy * 10; seg(on === i, () => beast(o.beast, x, y + (dy > 0 ? 4 : 0), .84, { rot: dx * .2, flip: dx > 0 })); seg(on === i, () => prop('arrow', 180 + dx * 120, 74 + dy * (dy < 0 ? 33 : 34), 1.1, [Math.PI, 0, -Math.PI / 2, Math.PI / 2][i]));
+        seg(mine === i, () => hero(o.hero, 180 + dx * 62, 211, POSE[i], .84, dx < 0)); seg(mine === i, () => prop('arrow', 180 + dx * 120, 180 + dy * 30, 1, [Math.PI, 0, -Math.PI / 2, Math.PI / 2][i])) });
+      seg(on < 0, () => beast(o.beast, 180, 112, .84)); seg(mine < 0, () => hero(o.hero, 180, 211, now < wrong ? 'hurt' : 'ready', .84)); line([[60, 221], [300, 221]], 2) } };
+  return self;
+}
+/* ---------- 玩法八：格擋反擊。看牠從上、中、下哪一路砍來，把盾牌移過去 ---------- */
+function blockGame(o, end) {
+  const LANE = [[-1, '上'], [0, '中'], [1, '下']], AY = [74, 126, 186], TOTAL = o.easy ? 8 : 9; let hp = 3, hits = 0, n = 0, phase = 'rest', next = 0, atk = -1, guard = -1, fake = 0, over = false, flash = 0, ok = 0;
+  const later = (ms, f) => setTimeout(() => { if (cur === self) f() }, ms), wind = () => (o.easy ? 1000 : 720) * rush(.45); label('', ''); msg('牠舉起武器時，按同一路的方向格擋');
+  const set = l => { if (over || phase !== 'wind') return; guard = l; o.note(420 + l * 60, .05, .05, 'square') };
+  const self = { noRepeat: true, dpad: true, btn() {}, key(dx, dy) { set(dy < 0 ? 0 : dy > 0 ? 2 : 1) }, tap(x, y) { set(y < 100 ? 0 : y > 156 ? 2 : 1) }, state: () => ({ phase, atk, guard, hp, hits, over }),
+    frame(now) { if (!next) next = now + 1100;
+      if (!over && now >= next) {
+        if (phase === 'rest') { phase = 'wind'; atk = rnd(3); guard = -1; fake = !o.easy && Math.random() < .3 || arc && pts > 150 && Math.random() < .35 ? now + wind() * .45 : 0; next = now + wind(); o.note(220, .12, .07, 'square'); msg(`牠從${LANE[atk][1]}面砍來！`) }
+        else if (phase === 'wind') { n++; phase = 'hit'; flash = now + 620; ok = guard === atk; if (ok) { hits++; add(10); o.note(990, .14, .1, 'square'); o.note(1320, .2, .08, 'square', .1); msg('擋住了，反擊成功！') } else { hp--; o.note(110, .3, .12, 'sawtooth'); msg(guard < 0 ? '沒擋到，失去 1 顆心' : '擋錯方向，失去 1 顆心') } next = now + 850;
+          if (hp <= 0 || !arc && n >= TOTAL) { over = true; later(900, () => end(Math.min(6, hits), `擋住 ${hits} 次`)) } }
+        else { phase = 'rest'; atk = guard = -1; next = now + (350 + rnd(600)) * rush(.5); msg('注意牠的武器') } }
+      if (fake && now > fake && phase === 'wind') { fake = 0; atk = (atk + 1 + rnd(2)) % 3; next = Math.max(next, now + wind() * .75); o.note(300, .1, .07, 'square'); msg(`變招，改從${LANE[atk][1]}面！`) }
+      clear(); bar(1 - n / TOTAL); num(14, 8, hits % 100, .8); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i < hp); const struck = phase === 'hit' && now < flash, blink = Math.floor(now / 90) % 2;
+      seg(!(struck && ok && blink), () => beast(o.beast, struck && !ok ? 276 : struck ? 306 : 290, 214, 1.55, { rot: struck ? ok ? .16 : -.12 : 0 }));
+      AY.forEach((y, i) => { seg(atk === i && phase === 'wind', () => prop('bigaxe', 204, y, 1.05, [.5, 0, -.5][i])); seg(atk === i && phase === 'hit', () => prop('bigaxe', 176, y, 1.05, [-.3, 0, .3][i])); seg(guard === i, () => prop('shield', 126, y, 1.15)) });
+      if (struck && ok && blink) seg(true, () => star(150, AY[atk], 11)); seg(true, () => hero(o.hero, 74, 211, struck && !ok ? 'hurt' : struck ? 'jump' : guard === 0 ? 'carry' : guard === 1 ? 'throw' : guard === 2 ? 'crouch' : 'ready', 1.15)); line([[14, 223], [346, 223]], 2) } };
+  return self;
+}
+/* ---------- 玩法九：彈跳護送。雛鳥從左上角跳下，用布接住彈三次，送到右邊的鳥巢 ---------- */
+function bounceGame(o, end) {
+  const X = [112, 192, 272], HOP = 6, LAST = HOP * 4, beat = o.easy ? 250 : 205, GAP = o.easy ? 9 : 10, TOTAL = 6, CX = [58, ...X, 332], CY = [92, 156, 156, 156, 172], TOP = [10, 74, 74, 62];
+  const at = k => { const s = Math.min(3, Math.floor(k / HOP)), u = (k - s * HOP) / HOP, x = CX[s] + (CX[s + 1] - CX[s]) * u, a = CY[s], b = CY[s + 1]; return [x, a + (b - a) * u - 4 * TOP[s] * u * (1 - u)] };
+  let pos = 1, list = [], t = 0, acc = 0, last = 0, out = 0, saved = 0, lost = 0, wait = 2, pop = 0, drop = [], over = false; label('← 左|A 或 ←', '右 →|D 或 →'); msg('把布移到雛鳥下面，彈三次送進鳥巢');
+  const self = { noRepeat: true, btn(i) { if (over) return; pos = Math.max(0, Math.min(2, pos + (i ? 1 : -1))); o.note(500, .04, .04, 'square') }, tap(x) { if (!over) pos = x < 152 ? 0 : x > 232 ? 2 : 1 }, state: () => ({ pos, list, saved, lost, over, hop: HOP }),
+    frame(now) { if (!last) last = now; acc += Math.min(200, now - last); last = now;
+      while (acc > beat * rush(.55)) { acc -= beat * rush(.55); t++; if (over) continue; if (pop) pop--; drop = drop.filter(d => --d.n > 0); list.forEach(c => c.k++);
+        list = list.filter(c => { if (c.k >= LAST) { saved++; add(20); [784, 1046].forEach((f, k) => o.note(f, .12, .07, 'square', k * .08)); msg('送進鳥巢了！'); return false } const s = c.k / HOP; if (c.k && Number.isInteger(s)) { if (pos === s - 1) { add(5); pop = 2; o.note(520 + s * 90, .08, .06, 'square'); return true } lost++; drop.push({ x: X[s - 1], n: 4 }); o.note(130, .3, .11, 'sawtooth'); msg('沒接到！'); return false } return true });
+        /* 錯開時間，兩隻不會同時落下 */
+        if ((arc || out < TOTAL) && --wait <= 0) { list.push({ k: 0 }); out++; wait = arc && pts > 200 ? pick([8, 9, 10]) : GAP; o.note(660, .08, .06, 'square') }
+        if (lost >= 3 || !arc && out >= TOTAL && !list.length) { over = true; setTimeout(() => { if (cur === self) end(saved, `護送 ${saved} 隻雛鳥`) }, 700) } }
+      clear(); bar(1 - (out - list.length) / TOTAL); num(14, 8, saved % 100, .8); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i >= lost); const f = Math.floor(now / 220) % 2;
+      g.save(); g.fillStyle = tint[1]; g.strokeStyle = INK; g.lineWidth = 2; g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, 106); g.lineTo(70, 106); g.quadraticCurveTo(78, 110, 70, 116); g.lineTo(44, 118); g.quadraticCurveTo(30, 134, 0, 140); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.rect(327, 188, 10, 34); g.fill(); g.stroke(); g.restore();
+      seg(true, () => beast(o.beast, 32, 99, .74, { flip: 1, rot: f ? .05 : 0 })); [[8, 98], [60, 97]].forEach(([x, y], i) => { seg(f === i, () => prop('flame', x, y, .8)); seg(f !== i, () => prop('flame', x + 2, y - 3, .62)) });
+      const here = list.map(c => c.k); for (let k = 1; k < LAST; k++) { const [x, y] = at(k); seg(here.includes(k), () => prop('chick', x, y - 6, .86, here.includes(k) ? (k % 2 ? .25 : -.25) : 0)) } X.forEach((x, i) => { seg(pos === i, () => { hero(o.hero, x, 214, pop && pos === i ? 'jump' : 'carry', .78); prop('cloth', x, 166 + (pop && pos === i ? 3 : 0), 1.02) }); seg(drop.some(d => d.x === x), () => prop('chick', x + 26, 212, .86, 2.6)) });
+      seg(true, () => prop('nest', 332, 184, 1.05)); if (saved) seg(true, () => prop('chick', 332, 174, .8)); line([[80, 222], [356, 222]], 2) } };
+  return self;
+}
+/* ---------- 玩法十：補橋。兩座橋各有兩個缺口，把木板移過去，讓小螃蟹平安通過 ---------- */
+function bridgeGame(o, end) {
+  const Y = [84, 158], GX = [4, 8], K = 12, px = k => 12 + k * 28, beat = o.easy ? 400 : 330, TOTAL = o.easy ? 8 : 10; let c = 0, r = 0, list = [], t = 0, acc = 0, last = 0, out = 0, safe = 0, lost = 0, wait = 1, busy = {}, wet = [], over = false;
+  label('', ''); msg('把木板移到螃蟹前面的缺口');
+  /* 螃蟹到缺口的時間要錯開，一塊木板才顧得過來 */
+  const book = row => { const w = row ? GX.map(x => K - x) : GX, a = w.map(d => t + d); if (a.some(x => busy[x] || busy[x - 1] || busy[x + 1])) return false; a.forEach(x => busy[x] = 1); list.push({ row, k: row ? K : 0 }); return true };
+  const self = { noRepeat: true, dpad: true, btn() {}, key(dx, dy) { if (over) return; if (dx) c = dx > 0 ? 1 : 0; if (dy) r = dy > 0 ? 1 : 0; o.note(500, .04, .04, 'square') }, tap(x, y) { if (over) return; c = x > 180 ? 1 : 0; r = y > 126 ? 1 : 0; o.note(500, .04, .04, 'square') }, state: () => ({ c, r, list, safe, lost, over, gaps: GX }),
+    frame(now) { if (!last) last = now; acc += Math.min(200, now - last); last = now;
+      while (acc > beat * rush(.55)) { acc -= beat * rush(.55); t++; if (over) continue; delete busy[t - 3]; wet = wet.filter(w => --w.n > 0); list.forEach(a => a.k += a.row ? -1 : 1);
+        list = list.filter(a => { if (a.k < 0 || a.k > K) { safe++; add(10); o.note(880, .1, .06, 'square'); return false } const i = GX.indexOf(a.k); if (i < 0) return true; if (a.row === r && i === c) { o.note(620, .06, .05, 'square'); return true } lost++; wet.push({ row: a.row, i, n: 4 }); o.note(130, .3, .11, 'sawtooth'); msg('掉下去了！'); return false });
+        if ((arc || out < TOTAL) && --wait <= 0) { const first = rnd(2); if (book(first) || book(1 - first)) { out++; wait = arc && pts > 150 ? 2 : 3 } }
+        if (lost >= 3 || !arc && out >= TOTAL && !list.length) { over = true; setTimeout(() => { if (cur === self) end(lost >= 3 ? Math.min(3, Math.round(safe / TOTAL * 6)) : Math.round(safe / TOTAL * 6), `${safe} 隻螃蟹平安過橋`) }, 700) } }
+      clear(); bar(1 - (out - list.length) / TOTAL); num(14, 8, safe % 100, .8); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i >= lost);
+      g.save(); g.fillStyle = '#7fb3c4'; g.globalAlpha = .8; g.beginPath(); g.moveTo(0, 206); for (let x = 0; x <= 360; x += 30) g.quadraticCurveTo(x + 7, 200 + Math.sin(now / 400 + x) * 2, x + 15, 206), g.quadraticCurveTo(x + 22, 212, x + 30, 206); g.lineTo(360, 230); g.lineTo(0, 230); g.fill(); g.restore();
+      Y.forEach((y, row) => { let x0 = 0; [...GX.map(px), 999].forEach(x => { const a = x0, b = Math.min(360, x - 17); g.save(); g.fillStyle = tint[1]; g.strokeStyle = INK; g.lineWidth = 1.8; g.beginPath(); g.rect(a, y, b - a, 8); g.fill(); g.stroke(); g.restore(); for (let q = a + 14; q < b - 4; q += 16) line([[q, y + 1], [q, y + 7]], 1.2); x0 = x + 17 });
+        GX.forEach((k, i) => { const on = r === row && c === i, x = px(k); seg(on, () => { hero(o.hero, x, y + 44, 'carry', .56, i); prop('plank', x, y + 4, .92) }); seg(wet.some(w => w.row === row && w.i === i), () => prop('splash', x + (row ? 0 : 16), 206, 1.1)) });
+        for (let k = 0; k <= K; k++) seg(list.some(a => a.row === row && a.k === k), () => prop('crab', px(k), y - 9 - (k % 2 ? 2 : 0), .84, k % 2 ? .1 : -.1)) });
+      seg(true, () => beast(o.beast, 180, 226 + Math.sin(now / 420) * 2, .62)) } };
+  return self;
+}
+const GAMES = { dance: danceGame, block: blockGame, bounce: bounceGame, bridge: bridgeGame, catch: catchGame, drum: drumGame, fixed: fixedGame, moving: duelGame, climb: climbGame, sneak: sneakGame };
 /* ---------- 玩法說明：開始前顯示，遊戲中留在畫面右邊或下方 ---------- */
 const HELP = {
+  dance: ['記舞步', '看牠跳一段舞，照著順序跳。每跳對一段造成 2 傷害。', ['先看牠跳，箭頭會指出方向。', '換你時，用十字鍵照順序按上、下、左、右。', '每一段會多一步。沒有倒數，慢慢想。', '跳錯會失去 1 顆心，牠會再跳一次給你看。']],
+  block: ['格擋反擊', '擋住牠的攻擊，每擋一次就反擊，造成 1 傷害。', ['牠的武器會從上、中、下其中一路砍來。', '按十字鍵：「上」擋上面，「左」或「右」擋中間，「下」擋下面。', '也可以直接點畫面的上、中、下。', '牠有時會變招，看清楚再擋。沒擋到會失去 1 顆心。']],
+  bounce: ['彈跳護送', '用布接住雛鳥，彈三次送進右邊的鳥巢。每送到 1 隻造成 1 傷害。', ['雛鳥會在三個位置落下，由左到右。', '按「左」「右」把布移到牠下面。', '沒接到會失去 1 顆心。']],
+  bridge: ['補橋', '用木板補上缺口，讓小螃蟹平安過橋。通過越多，傷害越高。', ['兩座橋各有兩個缺口，木板只有一塊。', '用十字鍵把木板移到螃蟹前面的缺口，也可以直接點缺口。', '上面的橋往右走，下面的橋往左走。', '螃蟹掉下去會失去 1 顆心。']],
   catch: ['接東西', '接住牠丟過來的星星，接到越多，傷害越高。', ['牠站在左上角往右邊丟，丟得越遠，弧線越高。', '看弧線判斷會掉在哪裡，按「左」「右」去接。', '炸彈不要接，接到會失去 1 顆心。', '上方的橫條是剩餘時間。']],
   drum: ['打鼓', '跟著節奏敲鼓，打準越多，傷害越高。', ['圓點從上面落下，有左右兩排。', '圓點碰到橫線時，按同一邊的鼓。', '沒打準不會扣心。']],
   fixed: ['找出躲藏處', '找出牠佔住的兩格，每找到一格造成 3 傷害。', ['直接點一格就會丟飛鏢；也可以用十字鍵選格子，再按「丟飛鏢」。牠不會移動。', '沒打中時，格子上的數字是離牠幾格。', '左上角是剩餘飛鏢。']],
@@ -360,12 +448,15 @@ const play = o => new Promise(ok => {
   setup(); $('lcd').hidden = false; document.body.classList.add('lcd'); guide(o); fit(); setPlace(o.place);
   const close = d => { cur = null; $('lcd').hidden = true; document.body.classList.remove('lcd'); ok(d) };
   /* 說明畫面：後面放一張靜止的遊戲畫面，按鈕按下才開始 */
-  const intro = text => { cur = null; $('dev').classList.add('idle'); GAMES[o.game]({ ...o, note() {} }, () => {}).frame(performance.now()); msg(text || '看完玩法，按「開始」'); $('devName').textContent = '學徒掌上機'; $('bGo').hidden = $('bTry').hidden = false; $('helpP').hidden = !(o.game === 'moving' && o.pals && o.pals.length); $('bGo').textContent = '開始'; $('lcd').scrollTop = 0; $('bGo').focus({ preventScroll: true }) };
+  const intro = text => { cur = null; arc = false; $('dev').classList.add('idle'); GAMES[o.game]({ ...o, note() {} }, () => {}).frame(performance.now()); msg(text || '看完玩法，按「開始」'); $('devName').textContent = '學徒掌上機'; $('bGo').hidden = $('bTry').hidden = false; $('helpP').hidden = !(o.game === 'moving' && o.pals && o.pals.length); $('bGo').textContent = '開始'; $('lcd').scrollTop = 0; $('bGo').focus({ preventScroll: true }) };
+  /* o.arcade：圖鑑裡單獨玩。結束後呼叫 o.arcade(分數) 記錄，回傳要顯示的文字；可以一直再玩，按「離開」才關閉 */
   const start = practice => {
-    $('dev').classList.remove('idle'); $('devName').textContent = practice ? '練習中（不計分）' : '學徒掌上機'; $('bTry').hidden = $('helpP').hidden = true; $('bGo').hidden = !practice; $('bGo').textContent = '結束練習，正式開始'; $('lcd').scrollTop = 0; let done = false;
-    const end = (d, s) => { if (done) return; done = true; const me = cur; msg(`${s}，造成 ${d} 傷害`); o.note(d > 3 ? 784 : 392, .3, .08, 'square'); setTimeout(() => { if (cur !== me) return; practice ? intro(`練習結束：造成 ${d} 傷害（不計分）`) : close(d) }, 1300) };
+    $('dev').classList.remove('idle'); $('devName').textContent = o.arcade ? '計分挑戰' : practice ? '練習中（不計分）' : '學徒掌上機'; $('bTry').hidden = !o.arcade; $('helpP').hidden = true; $('bGo').hidden = !practice; $('bGo').textContent = '結束練習，正式開始'; $('lcd').scrollTop = 0; let done = false; arc = !!o.arcade; pts = 0;
+    const end = (d, s) => { if (done) return; done = true; const me = cur, got = pts; o.note(d > 3 || arc ? 784 : 392, .3, .08, 'square');
+      if (o.arcade) { const say = o.arcade(got); msg(say); return void setTimeout(() => { if (cur === me) intro(say) }, 1300) }
+      msg(`${s}，造成 ${d} 傷害`); setTimeout(() => { if (cur !== me) return; practice ? intro(`練習結束：造成 ${d} 傷害（不計分）`) : close(d) }, 1300) };
     const me = cur = GAMES[o.game](o, end); $('dev').classList.toggle('dp', !!me.dpad); if (document.activeElement) document.activeElement.blur(); fit(); const loop = () => { if (cur !== me) return; if (!done || me.key) me.frame(performance.now()); requestAnimationFrame(loop) }; requestAnimationFrame(loop) };
-  $('bGo').onclick = () => start(false); $('bTry').onclick = () => start(true); intro();
+  $('bGo').onclick = () => start(false); $('bTry').onclick = () => { if (!o.arcade) return start(true); if (arc && pts) o.arcade(pts); close(0) }; /* 中途離開，分數也算 */ $('bTry').textContent = o.arcade ? '離開' : '先練習'; arc = false; if (o.arcade) { $('helpG').textContent = '計分挑戰：失誤 3 次就結束，分數越高速度越快。'; o.pals = null; const li = [...$('helpL').children]; li.forEach(x => { if (/橫條|不會扣心|左上角/.test(x.textContent)) x.remove() }); $('helpL').append(Object.assign(document.createElement('li'), { textContent: ({ catch: '漏接也算失誤。', drum: '漏掉鼓點算失誤，亂敲會扣 5 分。', fixed: '次數用完還沒找齊，算 1 次失誤。', moving: '次數用完還沒打敗牠，算 1 次失誤。' }[o.game] || '') + '上方的數字是分數。' })) } intro(o.arcade && o.best);
 });
-return { play, scene: i => SKIN[i] && SKIN[i].scene, stop() { cur = null; document.body.classList.remove('lcd'); if ($('lcd')) $('lcd').hidden = true }, state: () => cur && cur.state() };
+return { play, scene: i => SKIN[i] && SKIN[i].scene, stop() { cur = null; arc = false; document.body.classList.remove('lcd'); if ($('lcd')) $('lcd').hidden = true }, state: () => cur && cur.state() };
 })();

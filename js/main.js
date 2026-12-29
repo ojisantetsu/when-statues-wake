@@ -83,7 +83,7 @@ $('pace').onclick = e => e.target.dataset.v && setPace(e.target.dataset.v); $('b
 /* 棋子在哪一區，掌機就用哪個淡彩背景 */
 const placeOf = c => R.MAP.zones[R.zoneOf(c)][2];
 /* ---------- 異獸對戰 ---------- */
-const GAME_TEXT = { catch: '接東西：看弧線判斷落點，左右移動，接住星星、避開炸彈。', drum: '打鼓：跟著節奏敲左鼓和右鼓。', fixed: '找出躲藏處：牠佔兩格不會動，用飛鏢和距離提示找出來。', moving: '隱密躲藏：牠隱形了。靠腳步聲和腳印猜位置，用飛鏢打牠，或讓同伴埋伏。', climb: '滾輪山道：左右走、爬樓梯，到最上面敲鐘，滾輪來了就跳過去。', sneak: '夜半搬星：趁牠睡著，把右邊的星星搬回左邊。牠睜眼時不要動。' };
+const GAME_TEXT = { dance: '記舞步：看牠跳一段舞，照著順序跳。', block: '格擋反擊：看牠從上、中、下哪一路砍來，擋下來再反擊。', bounce: '彈跳護送：用布接住雛鳥，彈三次送進右邊的鳥巢。', bridge: '補橋：用木板補上缺口，讓小螃蟹平安過橋。', catch: '接東西：看弧線判斷落點，左右移動，接住星星、避開炸彈。', drum: '打鼓：跟著節奏敲左鼓和右鼓。', fixed: '找出躲藏處：牠佔兩格不會動，用飛鏢和距離提示找出來。', moving: '隱密躲藏：牠隱形了。靠腳步聲和腳印猜位置，用飛鏢打牠，或讓同伴埋伏。', climb: '滾輪山道：左右走、爬樓梯，到最上面敲鐘，滾輪來了就跳過去。', sneak: '夜半搬星：趁牠睡著，把右邊的星星搬回左邊。牠睜眼時不要動。' };
 async function fight(me, ok, id) {
   const p = ps[me], cell = p.pos, m = R.monsterAt(ms, cell), t = m.t, b = R.BEASTS[t], foe = R.FOES[m.f], who = NAMES[p.k], ai = p.type === 'ai';
   const hp = v => $('fHp').innerHTML = [...Array(b.hp)].map((_, i) => `<i class="${i < v ? 'f' : ''}"></i>`).join('');
@@ -377,7 +377,7 @@ const drawDex = () => {
   $('aWho').hidden = list.length < 2; $('aWho').replaceChildren(...list.map(n => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n || '未取名'; b.setAttribute('aria-pressed', Dex.id(n) === Dex.id(dexWho)); b.onclick = () => { dexWho = n; drawDex() }; return b }));
   $('aSum').textContent = `${dexWho || '未取名'}：同伴 ${Dex.count(dexWho, 'b')} / 24，異獸 ${Dex.count(dexWho, 'f')} / 18，隱藏 ${Dex.count(dexWho, 'h')} / 36`;
   const hid = m => Hidden.list.map((h, i) => (h.m || '') === m && !h.final ? fig(has('h' + i), 'h', i, hidSVG(i, has('h' + i)), has('h' + i) ? '已解鎖' : Dex.wait(dexWho).includes(i) ? '已達成，下一局結束時登場' : h.hint) : '').join(''), last = Hidden.list.length - 1;
-  $('aMaps').innerHTML = Object.entries(R.MAPS).map(([mid, M]) => `<h3>${M.name}<span>${cnt(M)} / ${M.beasts.length + M.foes.length}</span></h3><div class="dex">${M.beasts.map(t => fig(has('b' + t), 'b', t, cardSVG(t), has('b' + t) ? '已喚醒' : '尚未喚醒')).join('')}${M.foes.map(f => fig(has('f' + f), 'f', f, foeSVG(R.FOES[f]), has('f' + f) ? '已打倒' : '尚未打倒')).join('')}${hid(mid)}</div>`).join('') + `<h3>鐘樓的秘密</h3><div class="dex">${hid('')}</div><h3>終章</h3><div class="dex last">${fig(has('h' + last), 'h', last, hidSVG(last, has('h' + last)), has('h' + last) ? Hidden.list[last].story : Hidden.list[last].hint)}</div>`;
+  $('aMaps').innerHTML = Object.entries(R.MAPS).map(([mid, M]) => `<h3>${M.name}<span>${cnt(M)} / ${M.beasts.length + M.foes.length}</span></h3><div class="dex">${M.beasts.map(t => fig(has('b' + t), 'b', t, cardSVG(t), has('b' + t) ? '已喚醒' : '尚未喚醒')).join('')}${M.foes.map(f => fig(has('f' + f), 'f', f, foeSVG(R.FOES[f]), has('f' + f) ? `<button type="button" class="go" data-go="${f}" aria-label="單獨玩${R.FOES[f].name}的掌機">玩牠的掌機</button><small>${topText(f)}</small>` : '尚未打倒')).join('')}${hid(mid)}</div>`).join('') + `<h3>鐘樓的秘密</h3><div class="dex">${hid('')}</div><h3>終章</h3><div class="dex last">${fig(has('h' + last), 'h', last, hidSVG(last, has('h' + last)), has('h' + last) ? Hidden.list[last].story : Hidden.list[last].hint)}</div>`;
   $('aBox').hidden = !dexWho; $('aTip').textContent = dexWho ? `輸入這組密碼，就會用「${dexWho}」的名字和收藏繼續玩。收集到新卡片，密碼會跟著變。` : '在選單幫棋子取名字，就會有專屬的通關密碼。';
   $('aCode').textContent = dexWho ? Dex.code(dexWho) : ''; $('aMsg').textContent = '';
 };
@@ -385,8 +385,17 @@ const openDex = who => { dexWho = who || ''; drawDex(); $('aBig').hidden = true;
 const firstName = () => names[seats.indexOf('human')] || '';
 $('bCards').onclick = () => { const p = ps[turn] && ps[turn].type === 'human' ? ps[turn] : ps.find(p => p.type === 'human'); openDex(p && p.name) };
 $('bDex').onclick = () => openDex(firstName());
-$('aMaps').onclick = e => { const b = e.target.closest('button'); if (!b || b.closest('.no')) return; $('aBig').innerHTML = b.dataset.h ? hidSVG(+b.dataset.h) : b.dataset.b ? cardSVG(+b.dataset.b) : foeSVG(R.FOES[b.dataset.f]); $('aBig').hidden = false; $('aBig').focus() };
+$('aMaps').onclick = e => { const b = e.target.closest('button'); if (!b || b.closest('.no')) return; if (b.dataset.go) return arcade(+b.dataset.go); $('aBig').innerHTML = b.dataset.h ? hidSVG(+b.dataset.h) : b.dataset.b ? cardSVG(+b.dataset.b) : foeSVG(R.FOES[b.dataset.f]); $('aBig').hidden = false; $('aBig').focus() };
 $('aBig').onclick = () => $('aBig').hidden = true;
+/* 單獨玩：收集到的異獸才有。只記最高分和名字，不影響收藏、星星和棋盤上的戰鬥 */
+const TOP = 'clocktower-scores'; let tops = {}; try { tops = JSON.parse(localStorage.getItem(TOP)) || {} } catch {}
+const topText = f => { const t = tops[f]; return t && t.s ? `最高 ${t.s} 分${t.n ? `・${Dex.clean(t.n)}` : ''}` : '還沒有紀錄' };
+async function arcade(f) {
+  const foe = R.FOES[f], map = Object.values(R.MAPS).find(M => M.foes.includes(f)), z = map.zones[map.foes.indexOf(f) % map.zones.length][2], k = Math.max(0, names.findIndex(n => Dex.id(n) === Dex.id(dexWho) && n)), lv = Music.state.level;
+  $('album').hidden = true; Music.duck(.35);
+  await LCD.play({ game: foe.game, place: z, hero: k, beast: 100 + f, easy: true, trap: null, note, best: `${foe.name}　${topText(f)}`, arcade: s => { const old = tops[f] ? tops[f].s : 0; if (s <= old) return `得到 ${s} 分，${topText(f)}`; tops[f] = { s, n: dexWho }; try { localStorage.setItem(TOP, JSON.stringify(tops)) } catch {} sfx.up(); return `新紀錄！得到 ${s} 分` } });
+  Music.duck(lv); $('album').hidden = false; drawDex(); const b = $('aMaps').querySelector(`[data-go="${f}"]`); if (b) { b.scrollIntoView({ block: 'center' }); b.focus({ preventScroll: true }) }
+}
 $('aCopy').onclick = async () => { try { await navigator.clipboard.writeText($('aCode').textContent); $('aMsg').textContent = '通關密碼已複製' } catch { const r = document.createRange(); r.selectNodeContents($('aCode')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('aMsg').textContent = '已選取，請手動複製' } };
 $('aClose').onclick = () => $('album').hidden = true;
 /* 輸入通關密碼：密碼裡有名字，輸入後就用那個名字繼續玩；只會增加收藏，不會蓋掉 */
