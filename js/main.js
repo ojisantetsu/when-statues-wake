@@ -109,9 +109,9 @@ async function fight(me, ok, id) {
   $('fInfo').textContent = `挑戰 ${skill}＋骰子 ${d}＝${sum} 傷害`; hp(Math.max(0, m.hp - sum));
   if (need > 0 && p.energy > 0) {
     let e = 0;
-    if (ai) { await ok(show(1000)); e = R.aiSpend(p, need) }
+    if (ai) { say(`${who}還差 ${need} 點`); await ok(show(1300)); e = R.aiSpend(p, need); if (!e) { say(`${who}的能量只有 ${p.energy} 點，不夠打倒`); await ok(show(1100)) } }
     else { say(`還差 ${need} 點，要用能量嗎？`); const n = Math.min(need, p.energy); e = await ok(ask([{ t: `用 ${n} 點能量`, s: n === need ? '可以打倒！' : `還會剩 ${need - n} 血`, main: n === need }, { t: '不用', s: `保留 ${p.energy} 點` }], id)) ? 0 : n }
-    if (e) { R.addEnergy(p, -e); sum += e; $('fInfo').textContent += `，能量再加 ${e}`; chips() }
+    if (e) { R.addEnergy(p, -e); sum += e; $('fInfo').textContent += `，再用 ${e} 點能量`; chips(); hp(Math.max(0, m.hp - sum)); note(700, .2, .08, 'sine'); say(`${who}用了 ${e} 點能量，${m.hp - sum > 0 ? `還剩 ${m.hp - sum} 血` : '剛好打倒！'}`); await ok(show(ai ? 1600 : 900)) }
   } else await ok(show(ai ? 900 : 700));
   const win = R.hit(ps, me, ms, cell, sum);
   if (win) {
