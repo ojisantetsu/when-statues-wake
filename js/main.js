@@ -165,20 +165,26 @@ const marked = (p, t) => `<span class="${p.type === 'human' && Dex.has(p.name ||
 
 /* ---------- 結局挑卡：每位真人從全桌喚醒的石像挑一位，同伴和看守牠的異獸一起收進圖鑑；不影響星星和名次 ---------- */
 async function takeHome(p, woke, ok, id) {
-  const who = NAMES[p.k], has = x => Dex.has(p.name || '', x), list = woke.map(([t, f, q]) => ({ t, f, q, b: !has('b' + t), x: f >= 0 && !has('f' + f) })), left = list.filter(o => o.b || o.x);
-  $('eCards').className = 'pick'; $('eWoke').textContent = left.length ? `${who}，挑一位石像帶回家` : `這一晚的石像，${who}都收集過了`;
-  $('eCards').innerHTML = list.map((o, i) => `<button type="button" data-i="${i}" aria-pressed="false" ${o.b || o.x ? '' : 'disabled'} aria-label="${R.BEASTS[o.t].name}，${o.q === p ? '你' : NAMES[o.q.k]}喚醒，${o.b ? '還沒收集' : '已收集'}${o.f < 0 ? '' : `；異獸${R.FOES[o.f].name}，${o.x ? '還沒收集' : '已收集'}`}">${marked(p, o.t)}<em style="--c:var(--c${o.q.k})">${o.q === p ? '你' : NAMES[o.q.k]}喚醒</em><small>${o.f < 0 ? '' : `${R.FOES[o.f].name}<b class="${o.x ? 'new' : ''}">${o.x ? '新異獸' : '✓'}</b>`}</small></button>`).join('');
+  const who = NAMES[p.k], has = x => Dex.has(p.name || '', x), dot = q => `<i style="--c:var(--c${q.k})"></i>`;
+  /* 同一隻異獸可能被好幾個人打倒，合併成一張卡，圓點代表誰 */
+  const rows = [['b', '同伴', 0, R.BEASTS, cardSVG], ['f', '異獸', 1, R.FOES, n => foeSVG(R.FOES[n])]].map(([k, title, at, info, art]) => { const m = new Map(); woke.forEach(w => { if (w[at] < 0) return; const o = m.get(w[at]) || { n: w[at], qs: [] }; if (!o.qs.includes(w[2])) o.qs.push(w[2]); m.set(w[at], o) }); const list = [...m.values()].map(o => ({ ...o, own: has(k + o.n) })).sort((a, b) => a.own - b.own); return { k, title, info, art, list, left: list.filter(o => !o.own), pick: null } });
+  const open = rows.filter(r => r.left.length), done = $('eCards');
+  done.className = 'pick'; $('eWoke').textContent = open.length ? `${who}，${open.length > 1 ? '同伴和異獸各挑一張' : `挑一張${open[0].title}`}帶回家` : `這一晚的卡片，${who}都收集過了`;
+  done.innerHTML = `<p class="who">${[...new Set(woke.map(w => w[2]))].map(q => `<span>${dot(q)}${q === p ? '你' : NAMES[q.k]}</span>`).join('')}</p>` + rows.filter(r => r.list.length).map(r => `<h3>${r.title}<small>${r.left.length ? '挑 1 張' : '都收集過了'}</small></h3><div class="deal">${r.list.map(o => `<button type="button" data-k="${r.k}" data-n="${o.n}" aria-pressed="false" ${o.own ? 'disabled' : ''} aria-label="${r.info[o.n].name}，${o.qs.map(q => q === p ? '你' : NAMES[q.k]).join('、')}${r.k === 'b' ? '喚醒' : '打倒'}，${o.own ? '已收集' : '還沒收集'}"><span class="${o.own ? 'own' : ''}">${r.art(o.n)}</span><em>${o.qs.map(dot).join('')}</em></button>`).join('')}</div>`).join('');
   $('acts').replaceChildren(); $('eWoke').scrollIntoView({ block: 'start' });
-  if (!left.length) { say('有打勾的都收進圖鑑了'); await ok(ask([{ t: '繼續', main: 1 }], id)); return }
-  say('點一張卡片，打勾的是已經收集到的');
-  const o = await ok(new Promise(res => { $('eCards').onclick = e => {
-    const b = e.target.closest('button'); if (!b || b.disabled || id !== run) return; const o = list[b.dataset.i];
-    $('eCards').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); note(660, .12);
-    ask([{ t: `帶${R.BEASTS[o.t].name}回家`, s: o.b && o.x ? '同伴和異獸都是新的' : o.b ? '新的同伴' : `新的異獸：${R.FOES[o.f].name}`, main: 1 }], id).then(() => res(o));
+  if (!open.length) { say('有打勾的都收進圖鑑了'); await ok(ask([{ t: '繼續', main: 1 }], id)); return }
+  say('點卡片來挑，打勾的是已經收集到的');
+  await ok(new Promise(res => { done.onclick = e => {
+    const b = e.target.closest('button'); if (!b || b.disabled || id !== run) return; const r = rows.find(r => r.k === b.dataset.k); r.pick = +b.dataset.n; note(660, .12);
+    done.querySelectorAll(`button[data-k="${r.k}"]`).forEach(x => x.setAttribute('aria-pressed', x === b)); const miss = open.find(r => r.pick === null);
+    if (miss) return say(`再挑一張${miss.title}`); say('選好了，也可以再換');
+    ask([{ t: open.length > 1 ? '帶這 2 張回家' : '帶這張回家', s: open.map(r => r.info[r.pick].name).join('、'), main: 1 }], id).then(res);
   } }));
-  $('eCards').onclick = null; Dex.merge(p.name || '', ['b' + o.t, ...(o.f < 0 ? [] : ['f' + o.f])]); sfx.up(); say(o.q === p ? `${who}把${R.BEASTS[o.t].name}收進圖鑑` : `${who}帶走了${NAMES[o.q.k]}喚醒的${R.BEASTS[o.t].name}，謝謝${NAMES[o.q.k]}！`);
-  const b = $('eCards').querySelector('[aria-pressed=true]'); b.querySelector('span').className = 'own'; const s = b.querySelector('small b'); if (s) { s.className = ''; s.textContent = '✓' }
-  await ok(show(1900)); return o.t;
+  done.onclick = null; Dex.merge(p.name || '', open.map(r => r.k + r.pick)); sfx.up();
+  const t = rows[0].pick, from = t !== null && rows[0].list.find(o => o.n === t).qs[0], got = open.map(r => r.info[r.pick].name).join('和');
+  say(from && from !== p ? `${who}帶走了${NAMES[from.k]}喚醒的${R.BEASTS[t].name}，謝謝${NAMES[from.k]}！` : `${who}把${got}收進圖鑑`);
+  done.querySelectorAll('[aria-pressed=true] span').forEach(x => x.className = 'own');
+  await ok(show(1900)); return t === null ? undefined : t;
 }
 
 /* ---------- 結局：頒獎台由後往前升起，再列出每人的稱號與星星來源 ---------- */
