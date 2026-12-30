@@ -128,3 +128,4 @@ body.menu #players,body.menu #tools,body.menu #round,body.menu #dock{display:non
 @media(max-height:520px){#bell{top:50%;width:min(420px,88vw);max-height:calc(100% - 8px);border-width:5px;padding:6px 16px;z-index:2}#bPals,#bWho{display:none}#bell h2{font-size:21px}#bRows{margin:2px 0}#bRows li{padding:2px;font-size:15px}#bSum{font-size:21px}#bNext{margin-top:0!important;font-size:13px}}
 @media(max-height:520px){#unlock{flex-direction:row;flex-wrap:wrap;gap:6px 16px}#unlock h2{width:100%;font-size:20px}#uCard .tarot{width:auto;height:36vh}#unlock p{max-width:16em}}
 @media(max-height:520px){#final{padding-top:4px}#ePod{height:160px;margin-top:-6px}#ePod img{width:44px!important}#ePod span{font-size:16px;line-height:1.2}#ePod b{font-size:14px}#ePod .r0 i{height:52px;font-size:26px}#ePod .r1 i{height:36px}#ePod .r2 i{height:26px;font-size:20px}#ePod .r3 i{height:20px;font-size:16px}#final h2{font-size:21px}}
+#helpG{white-space:pre-line}

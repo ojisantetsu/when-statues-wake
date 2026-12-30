@@ -59,6 +59,13 @@
     { name: '晶洞行者', num: 'II', theme: '女祭司', stars: 2, hp: 10, game: 'fixed' },
     { name: '熔心巨人', num: 'VIII', theme: '力量', stars: 3, hp: 13, game: 'sneak' }
   ];
+  /* 同伴變成石像以前的記憶，在霧中記憶出現（編號同 BEASTS） */
+  const MEMORY = {
+    0: '每晚把星星掛在海面上，替船照路。', 1: '鐘塔裡的每一顆齒輪，都是牠轉緊的。', 3: '月亮一出來，牠就在屋頂上陪孩子聊天。', 4: '站在高處替大家看時間，從來沒有遲到。', 5: '天亮時敲第一聲鼓，叫醒整座城。', 6: '倒著看世界，牠說煩惱會自己掉下來。',
+    7: '市集有人吵架時，牠總能秤出公道。', 8: '每年換一次羽毛，把舊的送給怕冷的小鳥。', 9: '最愛和風賽跑，輸了就請風吃蘋果。', 10: '放風箏放到太陽下山，常常忘記回家。', 11: '收成那天，請全村的孩子吃麵包。', 12: '替大家保管鑰匙，一把也沒弄丟。', 13: '風一來就轉圈，磨出一整年的麵粉。',
+    14: '在珊瑚叢裡，替害羞的朋友送信。', 15: '牠一唱歌，整片海都安靜下來聽。', 16: '退潮時，把迷路的小魚送回海裡。', 17: '在沉船裡當船長，每隻手都忙著掌舵。', 18: '沉進海底以後，還是每晚亮著燈。',
+    19: '背著小包袱，走過好多顆星星。', 22: '五隻眼睛看五個方向，從來不迷路。', 24: '記得每一顆星星的名字。', 25: '下流星雨時，替大家撐傘。', 26: '把捨不得忘記的事，藏進水晶裡。', 27: '用胸口的火，替冷掉的星星取暖。'
+  };
   /* 青銅異獸：封印著同伴的對手。新增對手時加一行，並把圖放進 img、在 scene.js 的 SHAPES（白煙）與 lcd.js 的 beast（掌機）補上造型 */
   const FOES = [
     { game: 'moving', name: '赤風翼虎', origin: '窮奇', img: 'img/foe-tiger.webp', color: '#e2553c' },
@@ -98,7 +105,7 @@
   const kind = c => c === LAST ? 'goal' : MONSTERS.includes(c) ? 'monster' : c in UPS ? 'up' : c in DOWNS ? 'down' : EVENTS.includes(c) ? 'event' : ENERGY.includes(c) ? 'energy' : 'path';
   const newPlayer = (k, type) => ({ k, type, pos: 0, energy: 0, stars: 0, cards: [], items: [], home: 0, zone: 0 });
   const addEnergy = (p, n) => { p.energy = Math.max(0, Math.min(CAP, p.energy + n)); };
-  /* 每位同伴一局只出現一次，由一隻異獸看守；打倒後就不再出現，那一格變成試煉（null）。
+  /* 每位同伴一局只出現一次，由一隻異獸看守；打倒後就不再出現，那一格變成霧中記憶（null）。
      對手圖湊滿 6 種時，每種異獸也自然只會出現一次。 */
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
   function newMonsters() {
@@ -109,7 +116,7 @@
     });
     return ms;
   }
-  /* 霧中試煉：表現 3 以上得 1 星，滿分再加 1 能量；沒過得 1 能量 */
+  /* 霧中記憶：表現 3 以上得 1 星，滿分再加 1 能量；沒過得 1 能量 */
   function trial(p, skill) { const win = skill >= 3; if (win) { p.stars++; p.sTrial = (p.sTrial || 0) + 1 } if (!win || skill >= 6) addEnergy(p, 1); return win }
   /* 敲鐘：基本 2 星；帶著上次敲鐘後喚醒的同伴，每位再加 1 星；全場第一個敲鐘的人再加 1 星 */
   const bellStars = (ps, p) => BELL + (p.cards.length - (p.home || 0)) * HOME + (ps.some(q => q.rang) ? 0 : FIRST);
@@ -194,16 +201,16 @@
   const ai = (ps, i, opts, ms, seen) => opts.reduce((a, b) => aiScore(ps, i, b, ms, seen) > aiScore(ps, i, a, ms, seen) ? b : a);
   const aiReroll = (ps, i, opts, ms, seen) => ps[i].items.includes('star') && Math.max(...opts.map(o => aiScore(ps, i, o, ms, seen))) < 5; // 這次選項都不好才重擲
   /* 結局：星星來源與趣味稱號（每人一個，不影響名次） */
-  const starFrom = p => [['同伴', p.cards.reduce((n, t) => n + BEASTS[t].stars, 0)], ['敲鐘', p.sBell || 0], ['新區域', p.sZone || 0], ['試煉', p.sTrial || 0]].filter(x => x[1]);
+  const starFrom = p => [['同伴', p.cards.reduce((n, t) => n + BEASTS[t].stars, 0)], ['敲鐘', p.sBell || 0], ['新區域', p.sZone || 0], ['記憶', p.sTrial || 0]].filter(x => x[1]);
   const TITLES = [ // [稱號, 取哪個紀錄, 說明]
     ['石像之友', p => p.cards.length, n => `喚醒 ${n} 位同伴`], ['敲鐘人', p => p.bells || 0, n => `敲鐘 ${n} 次`], ['掌機高手', p => p.lcd || 0, n => `用掌機打倒 ${n} 隻異獸`], ['撞撞王', p => p.kick || 0, n => `撞退對手 ${n} 次`],
     ['失足專家', p => p.fell || 0, n => `掉下去 ${n} 次，還是爬回來了`], ['道具大師', p => p.used || 0, n => `用了 ${n} 個道具`], ['捷徑獵人', p => p.ups || 0, n => `搭上 ${n} 次捷徑`], ['越挫越勇', p => p.lost || 0, n => `被異獸擊退 ${n} 次`],
-    ['霧中行者', p => p.sTrial || 0, n => `通過 ${n} 次試煉`], ['能量富翁', p => p.energy, n => `留下 ${n} 點能量`]];
+    ['霧中行者', p => p.sTrial || 0, n => `找回 ${n} 段記憶`], ['能量富翁', p => p.energy, n => `留下 ${n} 點能量`]];
   function titles(ps) {
     const out = ps.map(() => null), pass = min => TITLES.forEach(([t, f, d]) => { if (out.some(o => o && o[0] === t)) return; const v = ps.map(f), top = Math.max(...v); if (top < min) return; const i = v.findIndex((x, i) => x === top && !out[i]); if (i >= 0) out[i] = [t, d(top)] });
     pass(2); pass(1); return out.map(o => o || ['鐘樓旅伴', '一起走到十二點']);
   }
-  const api = { starFrom, titles, CAP, BUMP, BELL, FIRST, HOME, GRAB, FALL_GIFT, CELL_ENERGY, RETREAT, BEASTS, FOES, CARDS, MAPS, clamp, kind, newPlayer, addEnergy, newMonsters, monsterAt, options, bumped, ranking, lastPlace, applyCard, hit, trial, die, aiChallenge, aiSpend, ai, aiItem, aiReroll, useItem, itemOf, BAG, WIND, FROG, bellStars, ringBell, zoneOf, arrive, cap };
+  const api = { starFrom, titles, CAP, BUMP, BELL, FIRST, HOME, GRAB, FALL_GIFT, CELL_ENERGY, RETREAT, BEASTS, MEMORY, FOES, CARDS, MAPS, clamp, kind, newPlayer, addEnergy, newMonsters, monsterAt, options, bumped, ranking, lastPlace, applyCard, hit, trial, die, aiChallenge, aiSpend, ai, aiItem, aiReroll, useItem, itemOf, BAG, WIND, FROG, bellStars, ringBell, zoneOf, arrive, cap };
   /* 換地圖：更新目前使用的格子表 */
   api.setMap = id => { MAP = MAPS[id] || MAPS.sky; LAST = MAP.last; UPS = MAP.ups; DOWNS = MAP.downs; MONSTERS = MAP.monsters; EVENTS = MAP.events; ENERGY = MAP.energy; Object.assign(api, { MAP, mapId: MAPS[id] ? id : 'sky', LAST, UPS, DOWNS, MONSTERS, EVENTS, ENERGY }) };
   api.setMap('sky'); root.Rules = api;

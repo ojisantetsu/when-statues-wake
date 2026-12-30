@@ -67,7 +67,7 @@ const landText = (i, o) => { const t = cellText(i, o), c = o.to, end = R.kind(c)
 const cellText = (i, o) => {
   const k = R.kind(o.to), hit = R.bumped(ps, i, o.to), c = o.to;
   if (k === 'goal') return `敲鐘，得 ${R.bellStars(ps, ps[i])} 星`;
-  if (k === 'monster') { const m = R.monsterAt(ms, c); if (!seen.includes(c)) return '神秘腳印，不知道誰在裡面'; if (!m) return '霧中試煉，最多 1 星'; const b = R.BEASTS[m.t]; return `${R.FOES[m.f].name} 血 ${m.hp}（${b.stars} 星）` }
+  if (k === 'monster') { const m = R.monsterAt(ms, c); if (!seen.includes(c)) return '神秘腳印，不知道誰在裡面'; if (!m) return '霧中記憶，最多 1 星'; const b = R.BEASTS[m.t]; return `${R.FOES[m.f].name} 血 ${m.hp}（${b.stars} 星）` }
   if (k === 'up') return `${R.cap(c)}，再進 ${R.UPS[c] - c} 格`;
   if (k === 'down') return `${R.cap(c)}，會退 ${c - R.DOWNS[c]} 格`;
   if (R.MAP.star && R.zoneOf(c) > (ps[i].zone || 0) && k === 'path') return `首次抵達${R.MAP.zones[R.zoneOf(c)][1]}，得 1 星`;
@@ -125,14 +125,14 @@ async function fight(me, ok, id) {
   if (!win) await ok(walk(me, R.clamp(p.pos - R.RETREAT), 300));
 }
 
-/* 霧中試煉：沒有異獸的腳印格，只玩一次掌機 */
+/* 霧中記憶：沒有異獸的腳印格。回到一位還在沉睡的同伴變成石像以前，陪牠玩一次掌機（全都醒了就隨機） */
 async function trial(me, ok, id, first) {
-  const p = ps[me], who = NAMES[p.k], ai = p.type === 'ai', t = R.MAP.beasts[Math.floor(Math.random() * R.MAP.beasts.length)], kinds = Object.keys(GAME_TEXT), rare = kinds.filter(k => !R.MAP.foes.some(f => R.FOES[f].game === k)), from = rare.length && Math.random() < .6 ? rare : kinds, game = from[Math.floor(Math.random() * from.length)]; let skill; // 這張地圖的異獸不會用到的玩法，在試煉裡較常出現
-  say(first ? '異獸出門了，只留下一團霧…' : `${who}走進霧中試煉`); note(330, .4, .05, 'sine'); await ok(S.smoke(p.pos, -1, 700)); S.smokeOff(); if (first) { await ok(show(700)); say(`${who}走進霧中試煉`) }
+  const p = ps[me], who = NAMES[p.k], ai = p.type === 'ai', asleep = R.MAP.beasts.filter(b => !ps.some(q => q.cards.includes(b))), pool = asleep.length ? asleep : R.MAP.beasts, t = pool[Math.floor(Math.random() * pool.length)], pal = R.BEASTS[t].name, kinds = Object.keys(GAME_TEXT), rare = kinds.filter(k => !R.MAP.foes.some(f => R.FOES[f].game === k)), from = rare.length && Math.random() < .6 ? rare : kinds, game = from[Math.floor(Math.random() * from.length)]; let skill; // 這張地圖的異獸不會用到的玩法，在記憶裡較常出現
+  say(first ? '這裡沒有異獸，只有一團霧…' : `霧裡是${pal}沉睡以前的記憶`); note(330, .4, .05, 'sine'); await ok(S.smoke(p.pos, -1, 700)); S.smokeOff(); if (first) { await ok(show(700)); say(`霧裡是${pal}沉睡以前的記憶`) }
   if (ai) { await ok(S.wait(400)); skill = R.aiChallenge() }
-  else if (await ok(ask([{ t: '開始試煉', s: '3 分以上得 1 星', main: 1 }, { t: '改擲骰子', s: '擲出 3 以上得 1 星' }], id))) { skill = R.die(); sfx.dice(); await ok(S.roll([skill])); await ok(S.wait(600)); S.hideDice() }
-  else { S.pause(true); hush(game); skill = await ok(LCD.play({ game, place: placeOf(p.pos), hero: p.k, beast: t, easy, trap: null, note })); Music.duck(1); S.pause(false) }
-  const win = R.trial(p, skill); chips(); win ? sfx.up() : sfx.bump(); say(win ? `${who}通過試煉，得 1 星${skill >= 6 ? '和 1 點能量' : ''}！` : `${who}沒通過，得 1 點能量`); await ok(S.wait(1000));
+  else if (await ok(ask([{ t: '走進記憶', s: '3 分以上得 1 星', main: 1 }, { t: '改擲骰子', s: '擲出 3 以上得 1 星' }], id))) { skill = R.die(); sfx.dice(); await ok(S.roll([skill])); await ok(S.wait(600)); S.hideDice() }
+  else { S.pause(true); hush(game); skill = await ok(LCD.play({ game, place: placeOf(p.pos), hero: p.k, beast: t, easy, trap: null, note, memo: `${pal}的記憶：${R.MEMORY[t]}` })); Music.duck(1); S.pause(false) }
+  const win = R.trial(p, skill); chips(); win ? sfx.up() : sfx.bump(); say(win ? `${pal}想起來了！${who}得 1 星${skill >= 6 ? '和 1 點能量' : ''}` : `記憶散開了，${who}得 1 點能量`); await ok(S.wait(1000));
 }
 
 /* ---------- 使用道具：播放效果，回傳這回合多走幾步 ---------- */

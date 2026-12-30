@@ -43,6 +43,12 @@ const SKIN = [
   { scene: '格擋反擊：看牠的斧頭從哪一路砍來，擋下來再反擊。' },
   { scene: '記舞步：牠跳一段舞，照著順序跳一次。' }
 ];
+/* 霧中記憶：同伴變成石像以前的回憶。玩法、難度和異獸戰一樣，但牠是在陪玩，不是攻擊，所以換掉道具和用詞，「傷害」改說「分」 */
+const BALL = [['丟飛鏢', '丟星星'], ['飛鏢', '星星'], ['怪物隱形了', '牠躲起來了'], ['隱密躲藏', '捉迷藏'], ['打牠', '丟牠'], ['上方橫條是牠的血', '上方橫條是還差幾分']], MEMO = {
+  block: { hit: 'bead', words: [['格擋反擊', '擋球練習'], ['擋住牠的攻擊，每擋一次就反擊，造成', '牠丟球陪你練習，每擋住一次拿到'], ['擋住了，反擊成功', '擋住了'], ['牠舉起武器', '牠舉起球'], ['牠的武器', '牠的球'], ['砍來', '丟來']] },
+  catch: { bad: 'rock', words: [['炸彈', '石頭']] }, fixed: { mine: 'star', words: BALL }, moving: { mine: 'star', his: 'star', words: BALL }
+}, POINT = [['牠受 2 傷害', '你得 2 分'], ['傷害越高', '分數越高'], ['造成', '拿到'], ['傷害', '分']];
+const memo = game => { const m = MEMO[game] || {}; return { ...m, words: [...(m.words || []), ...POINT] } };
 let skin = {}; const said = t => (skin.words || []).reduce((s, [a, b]) => s.split(a).join(b), t);
 const good = (x, y, r = 9) => prop(skin.good || 'star', x, y, r / 11), risky = (x, y) => prop(skin.bad || 'bomb', x, y, .88);
 /* 同伴依 BEASTS 編號（0 起）；異獸是 100 + FOES 編號 */
@@ -238,7 +244,7 @@ function duelGame(o, end) {
           seg(true, () => { side > 0 ? hero(o.hero, x, 100, win === 1 ? 'carry' : win === -1 ? 'hurt' : 'ready', .62) : beast(o.beast, x, 100, .74) }); g.save(); g.strokeStyle = INK; g.lineWidth = 3; g.fillStyle = '#e9edd9'; g.beginPath(); g.rect(x - 24, 114 + dy, 48, 48); g.fill(); g.stroke(); g.restore();
           if (dice[0] === 'ask') sign('?', x, 138, 1.15); else [[[0, 0]], [[-1, -1], [1, 1]], [[-1, -1], [0, 0], [1, 1]], [[-1, -1], [1, -1], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]]][n - 1].forEach(([a, b]) => seg(true, () => circ(x + a * 13, 138 + dy + b * 13, 4))); g.globalAlpha = 1 });
         g.save(); g.fillStyle = INK; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(win > 0 ? '＞' : win < 0 ? '＜' : dice[0] === 'show' ? '＝' : '：', 180, 138); g.restore() }
-      if (shot) { const t = Math.min(1, (now - shot.t) / 420), A = SPOTS[shot.a], B = SPOTS[shot.b], x = A[0] + (B[0] - A[0]) * t, y = A[1] - 18 + (B[1] - A[1]) * t - Math.sin(t * Math.PI) * 16; seg(true, () => { prop(shot.a === me ? 'dart' : skin.his || 'dart', x, y, .95, now / 60) }) } } };
+      if (shot) { const t = Math.min(1, (now - shot.t) / 420), A = SPOTS[shot.a], B = SPOTS[shot.b], x = A[0] + (B[0] - A[0]) * t, y = A[1] - 18 + (B[1] - A[1]) * t - Math.sin(t * Math.PI) * 16; seg(true, () => { prop(shot.a === me ? skin.mine || 'dart' : skin.his || 'dart', x, y, .95, now / 60) }) } } };
   return self;
 }
 /* ---------- 玩法五：滾輪山道。沿三層坡道往上走，滾輪來了就跳過 ---------- */
@@ -324,14 +330,14 @@ function blockGame(o, end) {
   const self = { noRepeat: true, dpad: true, btn() {}, key(dx, dy) { set(dy < 0 ? 0 : dy > 0 ? 2 : 1) }, tap(x, y) { set(y < 100 ? 0 : y > 156 ? 2 : 1) }, state: () => ({ phase, atk, guard, hp, hits, over }),
     frame(now) { if (!next) next = now + 1100;
       if (!over && now >= next) {
-        if (phase === 'rest') { phase = 'wind'; atk = rnd(3); guard = -1; fake = !o.easy && Math.random() < .3 || arc && pts > 150 && Math.random() < .35 ? now + wind() * .45 : 0; next = now + wind(); o.note(220, .12, .07, 'square'); msg(`牠從${LANE[atk][1]}面砍來！`) }
+        if (phase === 'rest') { phase = 'wind'; atk = rnd(3); guard = -1; fake = !o.easy && Math.random() < .3 || arc && pts > 150 && Math.random() < .35 ? now + wind() * .45 : 0; next = now + wind(); o.note(220, .12, .07, 'square'); msg(`牠從${LANE[atk][1]}${atk === 1 ? '間' : '面'}砍來！`) }
         else if (phase === 'wind') { n++; phase = 'hit'; flash = now + 620; ok = guard === atk; if (ok) { hits++; add(10); o.note(990, .14, .1, 'square'); o.note(1320, .2, .08, 'square', .1); msg('擋住了，反擊成功！') } else { hp--; o.note(110, .3, .12, 'sawtooth'); msg(guard < 0 ? '沒擋到，失去 1 顆心' : '擋錯方向，失去 1 顆心') } next = now + 850;
           if (hp <= 0 || !arc && n >= TOTAL) { over = true; later(900, () => end(Math.min(6, hits), `擋住 ${hits} 次`)) } }
         else { phase = 'rest'; atk = guard = -1; next = now + (350 + rnd(600)) * rush(.5); msg('注意牠的武器') } }
-      if (fake && now > fake && phase === 'wind') { fake = 0; atk = (atk + 1 + rnd(2)) % 3; next = Math.max(next, now + wind() * .75); o.note(300, .1, .07, 'square'); msg(`變招，改從${LANE[atk][1]}面！`) }
+      if (fake && now > fake && phase === 'wind') { fake = 0; atk = (atk + 1 + rnd(2)) % 3; next = Math.max(next, now + wind() * .75); o.note(300, .1, .07, 'square'); msg(`變招，改從${LANE[atk][1]}${atk === 1 ? '間' : '面'}！`) }
       clear(); bar(1 - n / TOTAL); num(14, 8, hits % 100, .8); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i < hp); const struck = phase === 'hit' && now < flash, blink = Math.floor(now / 90) % 2;
       seg(!(struck && ok && blink), () => beast(o.beast, struck && !ok ? 276 : struck ? 306 : 290, 214, 1.45, { pose: phase === 'wind' ? 'A' : 'B', rot: struck ? ok ? .16 : -.12 : 0 }));
-      AY.forEach((y, i) => { seg(atk === i && phase === 'wind', () => prop('bigaxe', 204, y, 1.05, [.5, 0, -.5][i])); seg(atk === i && phase === 'hit', () => prop('bigaxe', 176, y, 1.05, [-.3, 0, .3][i])); seg(guard === i, () => prop('shield', 126, y, 1.15)) });
+      AY.forEach((y, i) => { seg(atk === i && phase === 'wind', () => prop(skin.hit || 'bigaxe', 204, y, skin.hit ? 1.7 : 1.05, [.5, 0, -.5][i])); seg(atk === i && phase === 'hit', () => prop(skin.hit || 'bigaxe', 176, y, skin.hit ? 1.7 : 1.05, [-.3, 0, .3][i])); seg(guard === i, () => prop('shield', 126, y, 1.15)) });
       if (struck && ok && blink) seg(true, () => star(150, AY[atk], 11)); seg(true, () => hero(o.hero, 74, 211, struck && !ok ? 'hurt' : struck ? 'jump' : guard === 0 ? 'carry' : guard === 1 ? 'throw' : guard === 2 ? 'crouch' : 'ready', 1.15)); line([[14, 223], [346, 223]], 2) } };
   return self;
 }
@@ -388,10 +394,10 @@ const HELP = {
   climb: ['滾輪山道', '一路走到最上面敲鐘。', ['用十字鍵的「左」「右」走路，箭頭會指出方向：第一、三層往右，第二層往左。', '走到樓梯口，按「上」爬到上一層。', '滾輪滾到面前時按「跳」，讓它從腳下過去。', '被撞到會失去 1 顆心，並退後兩步。']],
   sneak: ['夜半搬星', '把右邊的 3 顆星星搬回左邊，每個造成 2 傷害。', ['一次搬一個，按「左」「右」走路。', '出現 Z：牠睡著了，可以走。出現「?」：牠快醒了，準備停下。', '出現「!」：牠睜開眼睛，這時移動會失去 1 顆心。', '上方的橫條是離天亮的時間。']]
 };
-const guide = o => { skin = o.beast >= 100 && SKIN[o.beast - 100] || {}; const [n, goal, how] = HELP[o.game].map(t => Array.isArray(t) ? t.map(said) : said(t)), list = [...how], pals = o.game === 'moving' && o.pals || [];
+const guide = o => { skin = o.beast >= 100 ? SKIN[o.beast - 100] || {} : memo(o.game); const [n, goal, how] = HELP[o.game].map(t => Array.isArray(t) ? t.map(said) : said(t)), list = [...how], pals = o.game === 'moving' && o.pals || [];
   /* 選一位同伴埋伏；預設最強的一位，也可以不派 */
   $('helpP').hidden = !pals.length; if (pals.length) { list.splice(5, 0, '開始後先選一個地方讓同伴埋伏，牠走到那裡就會受傷。'); o.trap = pals[0];
-    const draw = () => { $('helpC').replaceChildren(...[...pals, null].map(p => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', o.trap === p); b.innerHTML = p ? `${cardSVG(p.t)}<span>${p.name}<br>${p.power} 傷害</span>` : '<span>不派同伴</span>'; b.onclick = () => { o.trap = p; draw(); }; return b })) }; draw() } $('helpT').textContent = n; $('helpG').textContent = goal; $('helpL').replaceChildren(...list.map(t => { const li = document.createElement('li'); li.textContent = t; return li })) };
+    const draw = () => { $('helpC').replaceChildren(...[...pals, null].map(p => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-pressed', o.trap === p); b.innerHTML = p ? `${cardSVG(p.t)}<span>${p.name}<br>${p.power} 傷害</span>` : '<span>不派同伴</span>'; b.onclick = () => { o.trap = p; draw(); }; return b })) }; draw() } $('helpT').textContent = n; $('helpG').textContent = o.memo ? `${o.memo}\n${goal}` : goal; $('helpL').replaceChildren(...list.map(t => { const li = document.createElement('li'); li.textContent = t; return li })) };
 const play = o => new Promise(ok => {
   setup(); $('lcd').hidden = false; document.body.classList.add('lcd'); guide(o); fit(); setPlace(o.place);
   const close = d => { cur = null; $('lcd').hidden = true; document.body.classList.remove('lcd'); ok(d) };
