@@ -54,6 +54,7 @@ const good = (x, y, r = 9) => prop(skin.good || 'star', x, y, r / 11), risky = (
 /* 同伴依 BEASTS 編號（0 起）；異獸是 100 + FOES 編號 */
 const beast = (t, x, y, s = 1, opt) => { if (ghost) g.globalAlpha = .1; t < 100 ? Ink.pal(g, t, x, y, s * .84, opt) : Ink.foe(g, t - 100, x, y, s * .84, opt) };
 const bomb = (x, y) => prop('bomb', x, y, .92);
+const tag = (t, x, y) => { g.save(); g.font = '700 17px "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const w = g.measureText(t).width + 14; x = Math.max(w / 2 + 3, Math.min(W - w / 2 - 3, x)); g.fillStyle = INK; g.beginPath(); g.rect(x - w / 2, y - 12, w, 24); g.fill(); g.fillStyle = '#fff6e2'; g.fillText(t, x, y + 1); g.restore() };
 const heart = (x, y, on) => seg(on, () => prop('heart', x, y + 1, .95));
 /* 計分模式（圖鑑裡單獨玩）：上方顯示分數，失誤 3 次才結束，分數越高速度越快 */
 let arc = false, pts = 0;
@@ -132,18 +133,23 @@ function catchGame(o, end) {
 const TUNE = [392, 0, 440, 494, 587, 0, 494, 440, 392, 0, 330, 392, 440, 0, 0, 0, 494, 0, 587, 659, 587, 0, 494, 440, 392, 440, 494, 440, 392, 0, 0, 0];
 const BEATS = [[0, 0], [4, 1], [8, 0], [10, 0], [12, 1], [16, 0], [18, 1], [20, 0], [22, 1], [24, 0], [26, 0], [28, 1]];
 function drumGame(o, end) {
-  const st = o.easy ? 330 : 270, win = o.easy ? 230 : 170, lead = 7, X = [92, 268]; let clk = 0, seen = 0, played = -1, ok = 0, bad = 0, loop = 1, pose = [0, 0], poseT = 0, flash = '';
+  /* 先數「3、2、1、開始」才落下音符。音符碰到橫線、節拍、小鼓聲在同一瞬間。沒打準那面鼓會悶住 0.5 秒，悶住時再敲就重算，所以亂敲不會得分 */
+  const st = o.easy ? 330 : 270, win = o.easy ? 200 : 150, late = win + 60, MUTE = 500, lead = 16, X = [92, 268], Y = r => 52 + r * 19, lock = [-1e9, -1e9], burst = [-1e9, -1e9]; let clk = 0, seen = 0, played = -1, ok = 0, bad = 0, loop = 1, pose = [0, 0], poseT = 0, flash = '';
   const notes = [...BEATS, ...(o.easy ? [] : [[14, 0], [15, 1], [30, 0], [31, 1]])].sort((a, b) => a[0] - b[0]).map(([b, l]) => ({ t: (b + lead) * st, l, s: 0 }));
   label('左鼓|A 或 ←', '右鼓|D 或 →'); msg('鼓點碰到橫線時，敲同一邊的鼓');
-  return { noRepeat: true, btn(i) { const now = clk, n = notes.find(n => !n.s && n.l === i && Math.abs(n.t - now) < win); pose = i ? [0, 1] : [1, 0]; poseT = now; o.note(i ? 150 : 105, .16, .16, 'triangle'); if (n) { n.s = 1; ok++; add(10); flash = '準！' } else { flash = '太早或太晚'; if (arc) pts = Math.max(0, pts - 5) } msg(flash) },
+  return { noRepeat: true, btn(i) { const now = clk, locked = now < lock[i], n = !locked && notes.find(n => !n.s && n.l === i && n.t - now < win && now - n.t < late); pose = i ? [0, 1] : [1, 0]; poseT = now;
+      if (n) { n.s = 1; ok++; add(10); burst[i] = now; flash = '準！'; o.note(i ? 150 : 105, .16, .2, 'triangle'); return msg(flash) }
+      const near = notes.find(n => !n.s && n.l === i && Math.abs(n.t - now) < st * 2); lock[i] = now + MUTE; flash = ''; o.note(70, .06, .07, 'triangle'); msg(now < (lead - 6) * st ? '還沒開始，先聽節拍' : `${locked || !near ? '' : near.t > now ? '太早了，' : '太晚了，'}鼓悶住了，停一下再敲`) },
     state: () => ({ now: clk, notes }),
     frame(now) { /* 切到別的 App 再回來，從原處繼續 */ if (seen && now - seen < 400) clk += (now - seen) / rush(.6); seen = now; const t = clk, step = Math.floor(t / st);
-      while (played < step) { played++; const f = TUNE[(played - lead + 64) % 32]; if (played < lead ? played % 2 === 0 : f) o.note(played < lead ? 220 : f, .22, .05, 'square') }
+      while (played < step) { played++; const f = TUNE[(played - lead + 64) % 32]; if (played >= lead && f) o.note(f, .2, .028, 'square'); if (played % 2 === 0) o.note(played % 8 ? 1150 : 1550, .035, played < lead ? .06 : .035, 'square'); /* 節拍器 */ notes.forEach(n => { if (Math.round(n.t / st) === played) o.note(n.l ? 190 : 125, .1, .075, 'triangle') }); /* 小鼓聲提示 */ if (!arc || loop === 1) { const c = { 2: '預備，3', 4: '預備，2', 6: '預備，1', 8: '開始！音符碰到橫線時敲' }[played]; if (c) msg(c) } }
       if (arc) { if (t > (lead + loop * 32 - 9) * st) { [...BEATS, ...(loop > 1 ? [[14, 0], [15, 1]] : []), ...(loop > 2 ? [[30, 0], [31, 1]] : [])].sort((a, b) => a[0] - b[0]).forEach(([b, l]) => notes.push({ t: (b + lead + loop * 32) * st, l, s: 0 })); loop++; while (notes[0].t < t - 3000) notes.shift() } }
-      notes.forEach(n => { if (!n.s && t - n.t > win) { n.s = 2; if (arc) { bad++; msg('漏掉了！'); o.note(140, .25, .1, 'sawtooth') } } }); if (t - poseT > 160) pose = [0, 0];
+      notes.forEach(n => { if (!n.s && t - n.t > late) { n.s = 2; if (arc) { bad++; msg('漏掉了！'); o.note(140, .25, .1, 'sawtooth') } } }); if (t - poseT > 160) pose = [0, 0];
       clear(); bar(1 - t / ((lead + 33) * st)); num(14, 8, ok % 100); if (arc) for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i >= bad);
-      X.forEach((x, l) => { for (let r = 0; r < 7; r++) { const y = 38 + r * 19, on = notes.some(n => n.l === l && n.s !== 1 && Math.round((n.t - t) / st) === 6 - r); seg(on, () => prop(skin.bead || 'bead', x, y, .95)) }
-        line([[x - 34, 166], [x - 14, 166]], 3); line([[x + 14, 166], [x + 34, 166]], 3); seg(true, () => prop('drum', x, 203 + (pose[l] ? 2 : 0), .88)); seg(pose[l], () => { [-1, 1].forEach(d => { line([[x + d * 32, 178], [x + d * 40, 170]], 3); line([[x + d * 35, 187], [x + d * 45, 184]], 3) }) }) });
+      X.forEach((x, l) => { for (let r = 0; r < 7; r++) { const y = Y(r), on = notes.some(n => n.l === l && n.s !== 1 && Math.ceil((n.t - t) / st) === 6 - r); seg(on, () => prop(skin.bead || 'bead', x, y, .95)) }
+        line([[x - 34, 166], [x - 14, 166]], 3); line([[x + 14, 166], [x + 34, 166]], 3); const mute = t < lock[l], pop = t - burst[l] < 220; seg(pop, () => { good(x, 166, 13); for (let a = 0; a < 6; a++) { const c = Math.cos(a * PI2 / 6), d = Math.sin(a * PI2 / 6); line([[x + c * 17, 166 + d * 17], [x + c * 24, 166 + d * 24]], 2.5) } });
+        seg(true, () => { if (mute) g.globalAlpha = .38; prop('drum', x, 203 + (pose[l] ? 2 : 0), .88) }); seg(pose[l] && !mute, () => { [-1, 1].forEach(d => { line([[x + d * 32, 178], [x + d * 40, 170]], 3); line([[x + d * 35, 187], [x + d * 45, 184]], 3) }) }) });
+      if (step >= 2 && step < 10) X.forEach(x => seg(true, () => step < 8 ? digit(x - 8, 92, 4 - (step >> 1), 1.5) : sign('!', x, 104, 1.5)));
       if (skin.fx === 'thunder' && flash === '準！' && t - poseT < 160) { g.save(); g.globalAlpha = .16; g.fillStyle = '#fff6c8'; g.fillRect(0, 26, W, H); g.restore(); seg(true, () => { prop('bolt', 128, 62, 1.7, .2); prop('bolt', 234, 62, 1.7, -.2) }) }
       { seg(step % 2 === 0, () => beast(o.beast, 180, 98, .95, { pose: 'A', rot: duo(o) ? 0 : -.07 })); seg(step % 2 === 1, () => beast(o.beast, 180, duo(o) ? 98 : 92, .95, { pose: 'B', rot: duo(o) ? 0 : .09 })) } [[0, 0], [1, 0], [0, 1]].forEach(p => seg(p + '' === pose + '', () => hero(o.hero, 180, 206, p[0] || p[1] ? 'hit' : 'drum', 1.1, p[0])));
       if (arc ? bad >= 3 : t > (lead + 33) * st) end(Math.min(6, Math.round(ok / notes.length * 6)), `打準 ${ok} / ${notes.length} 下`) } };
@@ -249,32 +255,41 @@ function duelGame(o, end) {
 }
 /* ---------- 玩法五：滾輪山道。沿三層坡道往上走，滾輪來了就跳過 ---------- */
 function climbGame(o, end) {
-  const F = 6, L = F * 3 - 1, spot = i => { const f = Math.floor(i / F), c = i % F; return [f % 2 ? 290 - c * 50 : 40 + c * 50, 212 - f * 62] }, beat = o.easy ? 400 : 300;
-  let at0 = 0, hp = 3, acc = 0, last = 0, t = 0, air = 0, over = false, ouch = 0, best = 0, wheels = [], next = 2; const WALK = ['run', 'run2', 'run', 'tip', 'run2', 'climb'];
-  label('', '跳|空白鍵');
-  /* 第一、三層往右走，第二層往左走；走到底按「上」爬樓梯 */
-  const dirOf = f => f % 2 ? -1 : 1, atStair = () => at0 % F === F - 1 && at0 < L, guide = () => { const f = Math.floor(at0 / F); return atStair() ? '按「上」爬樓梯' : `第 ${f + 1} 層，往${dirOf(f) > 0 ? '右' : '左'}走${f === 2 ? '去敲鐘' : ''}` };
+  /* 斜坡三層。滾輪會滾過樓梯，從坡道盡頭的外側掉下去，落到下一層再滾回來；樓梯在內側，所以爬樓梯時不會被砸到 */
+  const X = k => 24 + k * 42, Y = (f, x) => [218, 156, 94][f] + [-1, 1, -1][f] * (x - 180) / 32, beat = o.easy ? 600 : 400;
+  const CELL = [], PATH = [], add3 = (f, a, b, to) => { for (let k = a; k !== b; k += Math.sign(b - a)) to.push({ f, k }) };
+  add3(0, 0, 7, CELL); add3(1, 6, 0, CELL); add3(2, 1, 7, CELL); // 玩家走的格子
+  add3(2, 6, 0, PATH); PATH.push({ f: 2, k: 0, fall: 1 }); add3(1, 0, 7, PATH); PATH.push({ f: 1, k: 7, fall: 1 }); add3(0, 7, -1, PATH); // 滾輪的路線
+  const L = CELL.length - 1, at = CELL.map(c => PATH.findIndex(p => !p.fall && p.f === c.f && p.k === c.k));
+  let at0 = 0, hp = 3, acc = 0, last = 0, t = 0, air = 0, stepT = 0, tired = 0, over = false, ouch = 0, best = 0, wheels = [], next = 2;
+  const ahead = (c, a, b) => wheels.filter(w => !w.ok && at[c] - w.p >= a && at[c] - w.p <= b).sort((x, y) => y.p - x.p)[0], near = () => ahead(at0, 1, 2); // 再 1～2 拍就會滾到面前的滾輪
+  const WALK = ['run', 'run2', 'run', 'tip', 'run2', 'run']; label('', '跳|空白鍵');
+  const dirOf = f => f === 1 ? -1 : 1, fl = () => CELL[at0].f, atStair = () => at0 < L && CELL[at0 + 1].f > fl(), guide = () => atStair() ? '按「上」爬樓梯' : `第 ${fl() + 1} 層，往${dirOf(fl()) > 0 ? '右' : '左'}走${fl() === 2 ? '去敲鐘' : ''}`;
   msg(`${guide()}，滾輪來了就跳`);
   const done = (d, s) => { over = true; setTimeout(() => { if (cur === self) end(d, s) }, 900) };
-  const crash = () => { if (over || air || ouch) return; const w = wheels.findIndex(w => w === at0); if (w < 0) return; wheels.splice(w, 1); hp--; ouch = 5; at0 = Math.max(0, at0 - 2); o.note(110, .3, .12, 'sawtooth'); if (hp <= 0) { msg('心用完了'); done(Math.min(3, Math.floor(best / L * 4)), `走到第 ${Math.floor(best / F) + 1} 層`) } else msg('被滾輪撞到，退後兩步') };
-  const self = { noRepeat: true,
-    dpad: true, btn(i) { if (over || air || i !== 1) return; air = 4; o.note(620, .1, .06, 'square') },
-    key(dx, dy) { if (over || air || ouch > 3) return; const f = Math.floor(at0 / F), c = at0 % F, d = dirOf(f); let n = at0;
-      if (dy < 0) { if (!atStair()) return msg(`這裡沒有樓梯。${guide()}`); n++ } else if (dy > 0) { if (c || !f) return; n-- }
-      else if (dx === d) { if (atStair()) return msg(guide()); n++ } else { if (!c) return msg(guide()); n-- }
-      if (n > L) return; at0 = n; if (n > best) add(2); best = Math.max(best, at0); o.note(420 + at0 * 18, .05, .05, 'square'); msg(guide()); crash();
+  const crash = () => { if (over || air || ouch) return; const w = wheels.findIndex(w => w.p === at[at0] && !w.ok); if (w < 0) return; wheels.splice(w, 1); hp--; ouch = 5; at0 = Math.max(0, at0 - 2); o.note(110, .3, .12, 'sawtooth'); if (hp <= 0) { msg('心用完了'); done(Math.min(3, Math.floor(best / L * 4)), `走到第 ${CELL[best].f + 1} 層`) } else msg('被滾輪撞到，退後兩步') };
+  const self = { noRepeat: true, dpad: true,
+    btn(i) { if (over || i !== 1) return; if (tired) { tired = 3; return air || msg('跳太急了，停一下再跳') } if (air) return; const w = near(); if (w) w.ok = 1; else tired = 3; air = w ? (at[at0] - w.p) * 2 + 1 : 3; o.note(620, .1, .06, 'square') }, // 滾輪在兩拍以內就算跳過；沒有滾輪時一直連按，要喘口氣才能再跳
+    key(dx, dy) { if (over || air || ouch > 3 || performance.now() - stepT < 220) return; const f = fl(), first = !at0 || CELL[at0 - 1].f < f, d = dirOf(f); let n = at0;
+      if (dy < 0) { if (!atStair()) return msg(`這裡沒有樓梯。${guide()}`); if (ahead(at0 + 1, 0, 2)) return msg('上面有滾輪，等它滾過去再爬'); n++ } else if (dy > 0) { if (!f || !first) return; n-- }
+      else if (dx === d) { if (atStair()) return msg(guide()); if (near()) return msg('滾輪來了，按「跳」！'); n++ } else { if (first) return msg(guide()); n-- }
+      if (n > L) return; at0 = n; stepT = performance.now(); if (n > best) add(2); best = Math.max(best, at0); o.note(420 + at0 * 18, .05, .05, 'square'); msg(guide()); crash();
       if (at0 >= L && arc) { add(50); o.note(1046, .3, .08, 'square'); at0 = best = 0; wheels = []; next = 3; ouch = 0; return msg('敲到鐘了！再爬一次') }
-      if (at0 >= L && !over) { [784, 988, 1175].forEach((f, k) => o.note(f, .3, .08, 'square', k * .12)); msg('敲到鐘了！'); done(3 + hp, `剩 ${hp} 顆心登頂`) } }, state: () => ({ at: at0, wheels, air, over, hp }),
+      if (at0 >= L && !over) { [784, 988, 1175].forEach((f, k) => o.note(f, .3, .08, 'square', k * .12)); msg('敲到鐘了！'); done(3 + hp, `剩 ${hp} 顆心登頂`) } },
+    state: () => ({ at: at0, f: fl(), stair: atStair(), wheels: wheels.map(w => w.p), cue: !!near(), falling: wheels.some(w => PATH[w.p].fall), air, over, hp }),
     frame(now) { if (!last) last = now; acc += Math.min(200, now - last); last = now;
-      while (acc > beat * rush() / 2) { acc -= beat * rush() / 2; t++; if (over) continue; if (ouch) ouch--; if (air) air--; if (t % 2) { crash(); continue }
-        wheels = wheels.map(w => w - 1).filter(w => w >= 0); if (--next <= 0) { wheels.push(L - 1); next = (o.easy ? 5 : 4) + rnd(3); o.note(200, .06, .05, 'square') } crash() }
+      while (acc > beat * rush() / 2) { acc -= beat * rush() / 2; t++; if (over) continue; if (ouch) ouch--; if (air) air--; if (tired) tired--; if (t % 2) { crash(); continue }
+        wheels.forEach(w => { w.p++; const p = PATH[w.p]; if (p && p.fall) o.note(300, .12, .05, 'triangle'); else if (p && PATH[w.p - 1].fall) o.note(85, .14, .12, 'triangle') }); /* 掉下、落地各有一聲 */ wheels = wheels.filter(w => w.p < PATH.length); if (--next <= 0) { wheels.push({ p: 0 }); next = (o.easy ? 5 : 4) + rnd(3); o.note(200, .06, .05, 'square') } crash() }
       clear(); bar(at0 / L); for (let i = 0; i < 3; i++) heart(304 + i * 20, 12, i < hp); const blink = Math.floor(now / 140) % 2;
-      /* 坡道與梯子 */
-      g.save(); g.lineCap = 'round'; [0, 1, 2].forEach(f => { const y = 222 - f * 62; g.fillStyle = tint[1]; g.strokeStyle = INK; g.lineWidth = 1.6; g.beginPath(); g.rect(14, y, 304, 7); g.fill(); g.stroke() }); [[312, 160], [18, 98]].forEach(([x, y]) => { line([[x - 7, y], [x - 7, y + 62]], 1.8); line([[x + 7, y], [x + 7, y + 62]], 1.8); for (let k = 1; k < 6; k++) line([[x - 7, y + k * 10], [x + 7, y + k * 10]], 1.4) }); g.restore();
-      for (let i = 0; i <= L; i++) { const [x, y] = spot(i); seg(wheels.includes(i), () => { prop(skin.roll || 'gear', x, y - 1, .95, skin.roll === 'meteor' ? Math.floor(i / F) % 2 ? Math.PI / 2 - .4 : -.4 : -i * .5) }); seg(i === at0 && !(ouch && blink), () => hero(o.hero, x, y + 3 - (air && i === at0 ? 18 : 0), i === at0 && (ouch || air) ? ouch ? 'hurt' : 'jump' : i === L ? 'carry' : WALK[i % F], .62, Math.floor(i / F) % 2)) }
-      /* 箭頭指出下一步的方向，走到樓梯口就指向上 */
-      if (!over && Math.floor(now / 350) % 2) { const [x, y] = spot(at0), d = dirOf(Math.floor(at0 / F)); seg(true, () => atStair() ? poly([[x + d * 22 - 8, y - 22], [x + d * 22 + 8, y - 22], [x + d * 22, y - 35]]) : poly([[x + d * 20, y - 24], [x + d * 20, y - 8], [x + d * 32, y - 16]])) }
-      seg(true, () => beast(o.beast, 333, 78, .56)); seg(true, () => prop('bell', 290, 41, .74, at0 >= L ? Math.sin(now / 90) * .35 : 0)) } };
+      /* 斜坡與梯子：上面兩層的外側留缺口，讓滾輪掉下去 */
+      const ends = [[6, 352], [6, 298], [46, 354]];
+      g.save(); g.lineCap = g.lineJoin = 'round'; ends.forEach(([a, b], f) => { g.fillStyle = tint[1]; g.strokeStyle = INK; g.lineWidth = 1.6; g.beginPath(); g.moveTo(a, Y(f, a)); g.lineTo(b, Y(f, b)); g.lineTo(b, Y(f, b) + 7); g.lineTo(a, Y(f, a) + 7); g.closePath(); g.fill(); g.stroke() });
+      [[6, 0], [1, 1]].forEach(([k, f]) => { const x = X(k), a = Y(f + 1, x) + 7, b = Y(f, x); line([[x - 8, a], [x - 8, b]], 1.8); line([[x + 8, a], [x + 8, b]], 1.8); for (let y = a + 7; y < b - 2; y += 9) line([[x - 8, y], [x + 8, y]], 1.4) }); g.restore();
+      PATH.forEach((p, i) => { const x = X(p.k), y = p.fall ? (Y(p.f, x) + Y(p.f - 1, x)) / 2 - 6 : Y(p.f, x) - 11; seg(wheels.some(w => w.p === i), () => prop(skin.roll || 'gear', x, y, .95, skin.roll === 'meteor' ? p.fall ? .6 : p.f === 1 ? Math.PI / 2 - .4 : -.4 : (p.f === 1 ? 1 : -1) * p.k * .5)) });
+      CELL.forEach((c, i) => { const x = X(c.k), y = Y(c.f, x) - 7; seg(i === at0 && !(ouch && blink), () => hero(o.hero, x, y - (air && i === at0 ? 18 : 0), i === at0 && (ouch || air) ? ouch ? 'hurt' : 'jump' : i === L ? 'carry' : i < L && CELL[i + 1].f > c.f ? 'climb' : WALK[c.k % 6], .62, c.f === 1)) });
+      /* 該跳時出現「跳！」，平常用箭頭指出下一步 */
+      const c = CELL[at0], x = X(c.k), y = Y(c.f, x) - 10, d = dirOf(c.f); if (!over && !air && near()) tag('跳！', x, y - 45); else if (!over && Math.floor(now / 350) % 2) seg(true, () => atStair() ? poly([[x + d * 20 - 8, y - 22], [x + d * 20 + 8, y - 22], [x + d * 20, y - 35]]) : poly([[x + d * 20, y - 24], [x + d * 20, y - 8], [x + d * 32, y - 16]]));
+      seg(true, () => beast(o.beast, 331, Y(2, 331) - 5, .56)); seg(true, () => prop('bell', 284, 38, .7, at0 >= L ? Math.sin(now / 90) * .35 : 0)) } };
   return self;
 }
 /* ---------- 玩法六：夜半搬星。牠睡著時走、醒來時不動，把右邊的星星搬回左邊 ---------- */
@@ -291,13 +306,13 @@ function sneakGame(o, end) {
     frame(now) { if (!last) last = now; acc += Math.min(200, now - last); last = now;
       while (acc > beat * rush(.55) / 2) { acc -= beat * rush(.55) / 2; t++; if (over) continue; if (ouch) ouch--; if (--left > 0) continue;
         /* 0 睡著 → 1 快醒了 → 2 睜眼；偶爾只是翻身 */
-        if (mode === 0) { mode = 1; left = o.easy ? 3 : 2; o.note(520, .08, .06, 'square') } else if (mode === 1) { if (Math.random() < .25) { mode = 0; left = 3 + rnd(4) } else { mode = 2; left = 3 + rnd(3); o.note(900, .15, .08, 'square') } } else { mode = 0; left = 6 + rnd(5); if (++naps >= NIGHT && !arc) { msg('天亮了'); done(`天亮前搬回 ${got} 顆星`) } } }
+        if (mode === 0) { mode = 1; msg('牠快醒了，停下來！'); left = o.easy ? 3 : 2; o.note(520, .08, .06, 'square') } else if (mode === 1) { if (Math.random() < .25) { mode = 0; msg('牠又睡著了，可以走'); left = 3 + rnd(4) } else { mode = 2; msg('牠在看！站著不動就沒事'); left = 3 + rnd(3); o.note(900, .15, .08, 'square') } } else { mode = 0; msg('牠睡著了，可以走'); left = 6 + rnd(5); if (++naps >= NIGHT && !arc) { msg('天亮了'); done(`天亮前搬回 ${got} 顆星`) } } }
       clear(); bar(1 - naps / NIGHT); for (let i = 0; i < 3; i++) { heart(304 + i * 20, 12, i < hp); seg(i < got, () => good(22 + i * 20, 15, 8)) } const blink = Math.floor(now / 150) % 2, shake = mode === 1 && blink ? 3 : 0;
       if (skin.fx === 'daynight') { /* 燭龍：閉眼黑夜、睜眼白天 */ g.save(); if (mode === 2) { g.globalAlpha = .75; g.fillStyle = '#fdf0c2'; g.fillRect(0, 26, W, H); g.globalAlpha = 1; g.fillStyle = '#eec76a'; for (let i = 0; i < 10; i++) { const a = i * PI2 / 10; g.beginPath(); g.moveTo(54 + Math.cos(a - .14) * 21, 66 + Math.sin(a - .14) * 21); g.lineTo(54 + Math.cos(a) * 30, 66 + Math.sin(a) * 30); g.lineTo(54 + Math.cos(a + .14) * 21, 66 + Math.sin(a + .14) * 21); g.fill() } g.beginPath(); g.arc(54, 66, 17, 0, PI2); g.fill() } else { g.globalAlpha = mode ? .22 : .42; g.fillStyle = '#4a4f86'; g.fillRect(0, 26, W, H); g.globalAlpha = 1; g.fillStyle = '#f4ecc8'; g.beginPath(); g.arc(54, 66, 16, .9, 5.2); g.quadraticCurveTo(44, 66, 64, 78); g.fill(); [[96, 50], [124, 82], [288, 52], [318, 86], [30, 104]].forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 1.8, 0, PI2); g.fill() }) } g.restore() }
       /* 牠趴在上方的石台 */
       g.save(); g.fillStyle = tint[1]; g.strokeStyle = INK; g.lineWidth = 2; g.beginPath(); g.rect(120, 122, 130, 12); g.fill(); g.stroke(); g.restore();
       seg(true, () => beast(o.beast, 184 + shake, 115, 1.1, { sleep: mode < 2 }));
-      const zz = Math.floor(now / 500) % 3; [0, 1, 2].forEach(i => seg(mode === 0 && i <= zz, () => sign('Z', 236 + i * 19, 84 - i * 15 + Math.sin(now / 400 + i) * 1.5, .7 + i * .22, -.12))); if (mode === 1) seg(true, () => sign('?', 246, 66, 1.5, .1)); if (mode === 2) { seg(true, () => sign('!', 246, 66, 1.6, .12)); g.save(); g.globalAlpha = .16; poly([[172, 84], [196, 84], [340, 214], [20, 214]]); g.restore() }
+      const zz = Math.floor(now / 500) % 3; [0, 1, 2].forEach(i => seg(mode === 0 && i <= zz, () => sign('Z', 236 + i * 19, 84 - i * 15 + Math.sin(now / 400 + i) * 1.5, .7 + i * .22, -.12))); if (mode === 1) seg(true, () => sign('?', 246, 66, 1.5, .1)); if (mode === 2) { seg(true, () => sign('!', 246, 66, 1.6, .12)); tag('不要動！', 300, 72) } if (mode === 1) tag('停下來', 300, 72);
       for (let i = 0; i < N; i++) { seg(i === me && !(ouch && blink), () => { hero(o.hero, X(i), 211, i === me && ouch ? 'hurt' : i === me && has ? moved ? 'carry' : 'carry2' : i === me && mode === 2 ? 'tip2' : SNEAK[i], .84, has && i === me) }); if (i === me && has) seg(true, () => good(X(i), 141, 10)) }
       seg(!has && got < 3, () => { good(334, 206, 11); good(338, 188, 8) }); seg(true, () => prop('chest', 15, 210, .95)); line([[4, 222], [356, 222]], 2) } };
   return self;
@@ -388,11 +403,11 @@ const HELP = {
   bounce: ['彈跳護送', '用布接住雛鳥，彈三次送進右邊的鳥巢。每送到 1 隻造成 1 傷害。', ['雛鳥會在三個位置落下，由左到右。', '按「左」「右」把布移到牠下面。', '沒接到會失去 1 顆心。']],
   bridge: ['補橋', '用木板補上缺口，讓小螃蟹平安過橋。通過越多，傷害越高。', ['兩座橋各有兩個缺口，木板只有一塊。', '用十字鍵把木板移到螃蟹前面的缺口，也可以直接點缺口。', '上面的橋往右走，下面的橋往左走。', '螃蟹掉下去會失去 1 顆心。']],
   catch: ['接東西', '接住牠丟過來的星星，接到越多，傷害越高。', ['牠站在左上角往右邊丟，丟得越遠，弧線越高。', '看弧線判斷會掉在哪裡，按「左」「右」去接。', '炸彈不要接，接到會失去 1 顆心。', '上方的橫條是剩餘時間。']],
-  drum: ['打鼓', '跟著節奏敲鼓，打準越多，傷害越高。', ['圓點從上面落下，有左右兩排。', '圓點碰到橫線時，按同一邊的鼓。', '沒打準不會扣心。']],
+  drum: ['打鼓', '跟著節奏敲鼓，打準越多，傷害越高。', ['先聽節拍數 3、2、1，音符才會開始落下。', '音符從上面落下，有左右兩排。剛好碰到橫線時，按同一邊的鼓；這時也會聽到小小的鼓聲。', '沒打準不會扣心，但那面鼓會悶住一下，所以不要亂敲。']],
   fixed: ['找出躲藏處', '找出牠佔住的兩格，每找到一格造成 3 傷害。', ['直接點一格就會丟飛鏢；也可以用十字鍵選格子，再按「丟飛鏢」。牠不會移動。', '沒打中時，格子上的數字是離牠幾格。', '左上角是剩餘飛鏢。']],
   moving: ['隱密躲藏', '怪物隱形了，猜出位置，用飛鏢打牠。', ['先用十字鍵（或直接點畫面）選一個地方，外框就是你選的位置。', '再按「走過去」或「丟飛鏢」，然後換牠行動。只能走到有閃爍箭頭的地方，飛鏢可以丟到任何地方。沒有倒數，慢慢想。', '下方的「腳步聲」提示你離牠多遠；閃爍的腳印是牠剛離開的地方。', '飛鏢命中造成 3 傷害。被牠的飛鏢打中，失去 1 顆心。', '走到同一處會遇到牠，雙方擲骰：你大，牠受 2 傷害；牠大，你失去 1 顆心；平手再擲。', '躲在草叢、樹頂、石燈籠，可以擋住飛鏢。', '左上角是剩餘次數，上方橫條是牠的血。']],
-  climb: ['滾輪山道', '一路走到最上面敲鐘。', ['用十字鍵的「左」「右」走路，箭頭會指出方向：第一、三層往右，第二層往左。', '走到樓梯口，按「上」爬到上一層。', '滾輪滾到面前時按「跳」，讓它從腳下過去。', '被撞到會失去 1 顆心，並退後兩步。']],
-  sneak: ['夜半搬星', '把右邊的 3 顆星星搬回左邊，每個造成 2 傷害。', ['一次搬一個，按「左」「右」走路。', '出現 Z：牠睡著了，可以走。出現「?」：牠快醒了，準備停下。', '出現「!」：牠睜開眼睛，這時移動會失去 1 顆心。', '上方的橫條是離天亮的時間。']]
+  climb: ['滾輪山道', '一路走到最上面敲鐘。', ['用十字鍵的「左」「右」走路，箭頭會指出方向：第一、三層往右，第二層往左。', '走到樓梯口，按「上」爬到上一層。', '頭上出現「跳！」時按「跳」，滾輪就會從腳下過去。', '滾輪會滾過樓梯，從外面掉到下一層再滾回來。聽到「咚」的落地聲，就準備跳。', '被撞到會失去 1 顆心，並退後兩步。']],
+  sneak: ['夜半搬星', '把右邊的 3 顆星星搬回左邊，每個造成 2 傷害。', ['一次搬一個，按「左」「右」走路。', '出現 Z：牠睡著了，可以走。出現「?」：牠快醒了，準備停下。', '出現「!」：牠睜開眼睛。站在哪裡都一樣，不動就沒事，一移動就失去 1 顆心。', '上方的橫條是離天亮的時間。']]
 };
 const guide = o => { skin = o.beast >= 100 ? SKIN[o.beast - 100] || {} : memo(o.game); const [n, goal, how] = HELP[o.game].map(t => Array.isArray(t) ? t.map(said) : said(t)), list = [...how], pals = o.game === 'moving' && o.pals || [];
   /* 選一位同伴埋伏；預設最強的一位，也可以不派 */
@@ -410,7 +425,7 @@ const play = o => new Promise(ok => {
       if (o.arcade) { const say = o.arcade(got); msg(say); return void setTimeout(() => { if (cur === me) intro(say) }, 1300) }
       msg(`${s}，造成 ${d} 傷害`); setTimeout(() => { if (cur !== me) return; practice ? intro(`練習結束：造成 ${d} 傷害（不計分）`) : close(d) }, 1300) };
     const me = cur = GAMES[o.game](o, end); $('dev').classList.toggle('dp', !!me.dpad); if (document.activeElement) document.activeElement.blur(); fit(); const loop = () => { if (cur !== me) return; if (!done || me.key) me.frame(performance.now()); requestAnimationFrame(loop) }; requestAnimationFrame(loop) };
-  $('bGo').onclick = () => start(false); $('bTry').onclick = () => { if (!o.arcade) return start(true); if (arc && pts) o.arcade(pts); close(0) }; /* 中途離開，分數也算 */ $('bTry').textContent = o.arcade ? '離開' : '先練習'; arc = false; if (o.arcade) { $('helpG').textContent = '計分挑戰：失誤 3 次就結束，分數越高速度越快。'; o.pals = null; const li = [...$('helpL').children]; li.forEach(x => { if (/橫條|不會扣心|左上角/.test(x.textContent)) x.remove() }); $('helpL').append(Object.assign(document.createElement('li'), { textContent: ({ catch: '漏接也算失誤。', drum: '漏掉鼓點算失誤，亂敲會扣 5 分。', fixed: '次數用完還沒找齊，算 1 次失誤。', moving: '次數用完還沒打敗牠，算 1 次失誤。' }[o.game] || '') + '上方的數字是分數。' })) } intro(o.arcade && o.best);
+  $('bGo').onclick = () => start(false); $('bTry').onclick = () => { if (!o.arcade) return start(true); if (arc && pts) o.arcade(pts); close(0) }; /* 中途離開，分數也算 */ $('bTry').textContent = o.arcade ? '離開' : '先練習'; arc = false; if (o.arcade) { $('helpG').textContent = '計分挑戰：失誤 3 次就結束，分數越高速度越快。'; o.pals = null; const li = [...$('helpL').children]; li.forEach(x => { if (/橫條|不會扣心|左上角/.test(x.textContent)) x.remove() }); $('helpL').append(Object.assign(document.createElement('li'), { textContent: ({ catch: '漏接也算失誤。', drum: '漏掉鼓點算失誤，亂敲鼓會悶住。', fixed: '次數用完還沒找齊，算 1 次失誤。', moving: '次數用完還沒打敗牠，算 1 次失誤。' }[o.game] || '') + '上方的數字是分數。' })) } intro(o.arcade && o.best);
 });
 return { play, scene: i => SKIN[i] && SKIN[i].scene, stop() { cur = null; arc = false; document.body.classList.remove('lcd'); if ($('lcd')) $('lcd').hidden = true }, state: () => cur && cur.state() };
 })();
