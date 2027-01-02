@@ -86,7 +86,10 @@ const placeOf = c => R.MAP.zones[R.zoneOf(c)][2];
 const GAME_TEXT = { dance: '記舞步：看牠跳一段舞，照著順序跳。', block: '格擋反擊：看牠從上、中、下哪一路砍來，擋下來再反擊。', bounce: '彈跳護送：用布接住雛鳥，彈三次送進右邊的鳥巢。', bridge: '補橋：用木板補上缺口，讓小螃蟹平安過橋。', catch: '接東西：看弧線判斷落點，左右移動，接住星星、避開炸彈。', drum: '打鼓：跟著節奏敲左鼓和右鼓。', fixed: '找出躲藏處：牠佔兩格不會動，用飛鏢和距離提示找出來。', moving: '隱密躲藏：牠隱形了。靠腳步聲和腳印猜位置，用飛鏢打牠，或讓同伴埋伏。', climb: '滾輪山道：左右走、爬樓梯，到最上面敲鐘，滾輪來了就跳過去。', sneak: '夜半搬星：趁牠睡著，把右邊的星星搬回左邊。牠睜眼時不要動。' };
 async function fight(me, ok, id) {
   const p = ps[me], cell = p.pos, m = R.monsterAt(ms, cell), t = m.t, b = R.BEASTS[t], foe = R.FOES[m.f], who = NAMES[p.k], ai = p.type === 'ai';
-  const hp = v => $('fHp').innerHTML = [...Array(b.hp)].map((_, i) => `<i class="${i < v ? 'f' : ''}"></i>`).join('');
+  /* 怪物血量（紅）和自己的能量（橘）分開標示；cut、use 是這次會扣掉的血和會用掉的能量，會閃動 */
+  const cells = (n, v, k) => [...Array(n)].map((_, i) => `<i class="${i < v ? i >= v - k ? 'f e' : 'f' : ''}"></i>`).join('');
+  const hp = (v, cut = 0) => { $('fHpT').textContent = `${foe.name}的血量　${v} / ${b.hp}`; $('fHp').innerHTML = cells(b.hp, v, cut) };
+  const mine = (use = 0) => { $('fMeT').textContent = `${who}的能量　${p.energy} / ${R.CAP}`; $('fMe').innerHTML = cells(R.CAP, p.energy, use) }; $('fOwn').hidden = false; mine();
   $('fArt').className = ''; $('fArt').innerHTML = foeSVG(foe); $('fName').textContent = foe.name; $('fSeal').innerHTML = `${marked(p, t)}<span>牠奪走了<br>${b.name}的星火<br>${'★'.repeat(b.stars)}</span>`; $('fSeal').hidden = false; hp(m.hp); $('fInfo').textContent = ai ? `血量 ${m.hp}` : LCD.scene(m.f) || GAME_TEXT[foe.game]; 
   /* 白煙 → 白幕 → 中央大卡片 → 戰鬥。白幕落下後就停畫 3D */
   say(`${who}踩到了異獸的腳印…`); [220, 262, 330].forEach((f, i) => note(f, .4, .05, 'sine', i * .22)); await ok(S.smoke(cell, m.f, (ai ? 1000 : 1400) * PACE[pace][1]));
@@ -110,14 +113,14 @@ async function fight(me, ok, id) {
   if (need > 0 && p.energy > 0) {
     let e = 0;
     if (ai) { say(`${who}還差 ${need} 點`); await ok(show(1300)); e = R.aiSpend(p, need); if (!e) { say(`${who}的能量只有 ${p.energy} 點，不夠打倒`); await ok(show(1100)) } }
-    else { say(`還差 ${need} 點，要用能量嗎？`); const n = Math.min(need, p.energy); e = await ok(ask([{ t: `用 ${n} 點能量`, s: n === need ? '可以打倒！' : `還會剩 ${need - n} 血`, main: n === need }, { t: '不用', s: `保留 ${p.energy} 點` }], id)) ? 0 : n }
-    if (e) { R.addEnergy(p, -e); sum += e; $('fInfo').textContent += `，再用 ${e} 點能量`; chips(); hp(Math.max(0, m.hp - sum)); note(700, .2, .08, 'sine'); say(`${who}用了 ${e} 點能量，${m.hp - sum > 0 ? `還剩 ${m.hp - sum} 血` : '剛好打倒！'}`); await ok(show(ai ? 1600 : 900)) }
-  } else await ok(show(ai ? 900 : 700));
+    else { const n = Math.min(need, p.energy); say(`還差 ${need} 點，你有 ${p.energy} 點能量，要用嗎？`); hp(need, n); mine(n); e = await ok(ask([{ t: `用 ${n} 點能量`, s: n === need ? '可以打倒！' : `牠還會剩 ${need - n} 血`, main: n === need }, { t: '不用', s: `保留你的 ${p.energy} 點` }], id)) ? 0 : n; hp(need); mine() }
+    if (e) { R.addEnergy(p, -e); sum += e; $('fInfo').textContent += `，再用 ${e} 點能量`; chips(); mine(); hp(Math.max(0, m.hp - sum)); note(700, .2, .08, 'sine'); say(`${who}用了 ${e} 點能量，${m.hp - sum > 0 ? `還剩 ${m.hp - sum} 血` : '剛好打倒！'}`); await ok(show(ai ? 1600 : 900)) }
+  } else { if (need > 0 && !ai) { say(`還差 ${need} 點，你沒有能量可以用`); await ok(show(900)) } await ok(show(ai ? 900 : 700)) }
   const win = R.hit(ps, me, ms, cell, sum);
   if (win) {
     (p.foes = p.foes || [])[p.cards.length - 1] = m.f; if (byLcd) p.lcd = (p.lcd || 0) + 1;
     const fresh = !ai && Dex.merge(p.name || '', ['b' + t, 'f' + m.f]); // 只有真人玩家算收藏
-    hp(0); sfx.up(); void $('fArt').offsetWidth; $('fArt').className = 'won'; $('fArt').innerHTML = cardSVG(t); $('fSeal').hidden = true; $('fName').textContent = `${b.name}醒了！`;
+    hp(0); sfx.up(); void $('fArt').offsetWidth; $('fArt').className = 'won'; $('fArt').innerHTML = cardSVG(t); $('fSeal').hidden = $('fOwn').hidden = true; $('fName').textContent = `${b.name}醒了！`;
     $('fInfo').textContent = `星火回來了，得到 ${b.stars} 星。${win.helpers.length ? win.helpers.map(j => NAMES[ps[j].k]).join('、') + '先前出過力，各得 2 點能量。' : ''}${fresh ? '已收進圖鑑。' : ''}`; chips(); say(`${who}打倒${foe.name}，喚醒${b.name}`);
   } else { p.lost = (p.lost || 0) + 1; hp(m.hp); sfx.bump(); $('fInfo').textContent += `。沒打倒，剩 ${m.hp} 血，留給下一位。`; say(`${who}被擊退 ${R.RETREAT} 格`) }
   if (ai) await ok(show(1500)); else await ok(ask([{ t: '繼續', main: 1 }], id));

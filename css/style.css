@@ -129,3 +129,6 @@ body.menu #players,body.menu #tools,body.menu #round,body.menu #dock{display:non
 @media(max-height:520px){#unlock{flex-direction:row;flex-wrap:wrap;gap:6px 16px}#unlock h2{width:100%;font-size:20px}#uCard .tarot{width:auto;height:36vh}#unlock p{max-width:16em}}
 @media(max-height:520px){#final{padding-top:4px}#ePod{height:160px;margin-top:-6px}#ePod img{width:44px!important}#ePod span{font-size:16px;line-height:1.2}#ePod b{font-size:14px}#ePod .r0 i{height:52px;font-size:26px}#ePod .r1 i{height:36px}#ePod .r2 i{height:26px;font-size:20px}#ePod .r3 i{height:20px;font-size:16px}#final h2{font-size:21px}}
 #helpG{white-space:pre-line}
+#fTxt .lb{margin:4px 0 3px;font-size:15px;min-height:0}#fOwn{margin:4px 0 2px}#fMe{display:flex;gap:4px;max-width:210px}#fMe i{flex:1;height:14px;border-radius:7px;border:2px solid #b8650c;background:transparent}#fMe i.f{background:#f29a2e}
+#fHp i.e{background:repeating-linear-gradient(45deg,#f29a2e 0 4px,var(--pick) 4px 8px)}#fMe i.e{background:repeating-linear-gradient(45deg,#fff6e2 0 4px,#f29a2e 4px 8px)}#fHp i.e,#fMe i.e{animation:cut .8s ease-in-out infinite alternate}@keyframes cut{to{opacity:.35}}
+@media(prefers-reduced-motion:reduce){#fHp i.e,#fMe i.e{animation:none}}

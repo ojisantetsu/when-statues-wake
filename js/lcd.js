@@ -111,7 +111,7 @@ const clear = () => { g.drawImage(back, 0, 0, W, H) };
 /* ---------- 玩法一：接東西 ---------- */
 function catchGame(o, end) {
   /* 牠站在左上角的石台，丟得越遠，弧線越高。r 是飛到第幾格（1～5），第 6 拍落到手上 */
-  const X = i => 108 + i * 56, rows = 6, at6 = (c, r) => { const u = r / rows; return [84 + (X(c) - 84) * u, 64 + 90 * u * u - (6 + c * 8) * 4 * u * (1 - u)] };
+  const X = i => 108 + i * 56, rows = 6, FLY = [0, .34, .68, .92, 1, 1], at6 = (c, r) => [84 + (X(c) - 84) * FLY[r], [64, 54 - c * 2, 50 - c * 3, 66 - c * 3, 100, 142][r]]; // 最後兩格一定在落點正上方，小朋友才不會看錯一格
   const beat = o.easy ? 330 : 250, total = arc ? 1e9 : o.easy ? 34 : 44, CATCH = ['lunge', 'run', 'ready', 'run', 'lunge']; let pos = 2, t = 0, items = [], got = 0, bad = 0, drops = 0, aim = 2, pose = 0, last = 0, acc = 0, hurtT = 0, toss = 0;
   label('← 左|A 或 ←', '右 →|D 或 →'); msg('看弧線判斷落點，接住星星，避開炸彈');
   return { noRepeat: false, btn: i => { pos = Math.max(0, Math.min(4, pos + (i ? 1 : -1))); o.note(500, .04, .04, 'square') },
